@@ -1,0 +1,89 @@
+name: Agent Skill
+
+# Tests skills/checkleaked and publishes it as a zip on the fixed `skill`
+# release, so this download link never changes:
+# https://github.com/EduAir94/CheckLeakedCC/releases/download/skill/checkleaked-skill.zip
+
+on:
+  push:
+    branches: [main]
+    paths: ['skills/**', '.claude-plugin/**', '.github/workflows/skill.yml']
+  pull_request:
+    paths: ['skills/**', '.claude-plugin/**', '.github/workflows/skill.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.9', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Frontmatter
+        run: |
+          python - <<'PY'
+          import re, sys
+          text = open('skills/checkleaked/SKILL.md', encoding='utf-8').read()
+          m = re.match(r'^---\n(.*?)\n---\n', text, re.S)
+          assert m, 'missing frontmatter'
+          fm = m.group(1)
+          name = re.search(r'^name: (.+)$', fm, re.M).group(1).strip()
+          desc = re.search(r'^description: (.+)$', fm, re.M).group(1).strip()
+          assert name == 'checkleaked', name
+          assert len(desc) <= 1024, len(desc)
+          assert len(text.splitlines()) < 500
+          print('ok', name, len(desc), 'chars')
+          PY
+      - name: Script compiles and answers --help
+        working-directory: skills/checkleaked
+        run: |
+          python -m py_compile scripts/checkleaked.py
+          python -I scripts/checkleaked.py --help > /dev/null
+          for c in email-exposure password-exposure breach breaches search dehashed experimental crack ip whois ghunt leakradar-email domain-summary track investigate call; do
+            python -I scripts/checkleaked.py "$c" --help > /dev/null
+          done
+      - name: Free commands against the live API
+        working-directory: skills/checkleaked
+        run: |
+          python -I scripts/checkleaked.py email-exposure test@example.com --max-rows 3 | python -c "import json,sys; d=json.load(sys.stdin); assert d.get('found',0)>0, d"
+          printf '%s' password | python -I scripts/checkleaked.py password-exposure - | python -c "import json,sys; d=json.load(sys.stdin); assert d['pwned'] and d['count']>0, d"
+          python -I scripts/checkleaked.py breach Adobe | python -c "import json,sys; d=json.load(sys.stdin); assert 'Adobe' in json.dumps(d), d"
+          python -I scripts/checkleaked.py breaches --search linkedin --limit 2 > /dev/null
+          python -I scripts/checkleaked.py latest-breach > /dev/null
+          # No key: a paid command must fail cleanly with exit 1 and a JSON error.
+          set +e; python -I scripts/checkleaked.py search test@example.com > out.json; code=$?; set -e
+          test "$code" = 1 && python -c "import json; assert 'CHECKLEAKED_API_KEY' in json.load(open('out.json'))['error']"
+
+  release:
+    name: Publish zip
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build checkleaked-skill.zip
+        run: |
+          cd skills
+          find checkleaked -name '__pycache__' -prune -exec rm -rf {} +
+          zip -r -X ../checkleaked-skill.zip checkleaked
+          cd .. && unzip -l checkleaked-skill.zip
+      - name: Upload to the `skill` release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view skill > /dev/null 2>&1; then
+            gh release create skill --title "Agent Skill (always current)" --latest=false \
+              --notes "CheckLeaked.cc Agent Skill. Download checkleaked-skill.zip and upload it in Claude (Settings > Capabilities > Skills) or any client that accepts skill zips. Rebuilt on every change to skills/."
+          fi
+          gh release upload skill checkleaked-skill.zip --clobber

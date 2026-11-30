@@ -9,6 +9,7 @@ Official Node.js / TypeScript SDK, CLI and **MCP server** for **[checkleaked.cc]
 - **Monitoring**: breach tracking with **signed webhooks** (Slack / Discord / Teams / Google Chat / JSON), and private Discord / Telegram bots.
 - **WormGPT**: an OpenAI-compatible chat API with streaming and agent tools, plus **one-call AI OSINT investigations**.
 - **MCP**: a zero-dependency MCP server (`npx -y checkleakedcc mcp`) for Claude Desktop, Claude Code, Cursor, VS Code and Windsurf. The package also includes a client for the hosted server and tool definitions for the Claude and OpenAI APIs.
+- **Agent Skill**: [`skills/checkleaked`](skills/checkleaked) teaches Claude, ChatGPT / Codex, Gemini CLI, Cursor and Copilot to run breach checks with a dependency-free Python script. See [Agent Skill](#agent-skill-claude-chatgpt--codex-gemini-cli-cursor).
 - **Free tools**: the breach registry, the daily news briefing, and k-anonymity password and email checks.
 
 Everything is typed, with zero runtime dependencies, automatic retries and typed errors. The package ships as dual ESM + CommonJS. It is tested on **Node.js 20, 22, 24 and 26**.
@@ -353,6 +354,37 @@ fs.writeFileSync('dossier.pdf', Buffer.from(pdf));
 ```
 
 Refusals throw with a stable `error.code`: `worm_pro_required`, `worm_throttled` (15 s cooldown), `worm_busy`, `worm_quota`, `report_no_findings`, and others.
+
+---
+
+## Agent Skill (Claude, ChatGPT / Codex, Gemini CLI, Cursor)
+
+[`skills/checkleaked`](skills/checkleaked) is an [Agent Skill](https://agentskills.io): a `SKILL.md` that tells the assistant when and how to check breaches, plus `scripts/checkleaked.py` (Python 3.8+, standard library only). Use it instead of the MCP server when your client runs skills but not MCP, or next to it when you want the assistant to follow a set workflow (free checks first, passwords masked, confirmation before many paid searches).
+
+| Client | Install |
+|---|---|
+| Claude Code | `/plugin install checkleaked --marketplace EduAir94/CheckLeakedCC` (or `/plugin marketplace add EduAir94/CheckLeakedCC`, then `/plugin install checkleaked@checkleaked`) |
+| Claude.ai / Claude Desktop | Download [checkleaked-skill.zip](https://github.com/EduAir94/CheckLeakedCC/releases/download/skill/checkleaked-skill.zip), then Settings > Capabilities > Skills > Upload. Allow `api.checkleaked.cc` and `checkleaked.cc` in the code-execution network settings |
+| Codex, Gemini CLI, Cursor, Copilot, OpenCode and other skill-aware agents | `npx skills add EduAir94/CheckLeakedCC` |
+| ChatGPT | Upload the same zip where your workspace offers Skills. Its sandbox must reach `api.checkleaked.cc`; if it cannot, add the MCP server (`https://mcp.checkleaked.cc/mcp`) as a connector instead |
+| Claude API (Skills API) | Upload the zip with `POST /v1/skills` and attach it to the code-execution container |
+
+Then set your key where the agent runs (free commands work without it):
+
+```bash
+export CHECKLEAKED_API_KEY=your_bot_token   # https://checkleaked.cc/botLinks
+```
+
+The script also works on its own, in CI or cron:
+
+```bash
+python3 skills/checkleaked/scripts/checkleaked.py email-exposure you@example.com      # free
+printf "%s" "$PW" | python3 skills/checkleaked/scripts/checkleaked.py password-exposure -   # free
+python3 skills/checkleaked/scripts/checkleaked.py search you@example.com --type email   # key
+python3 skills/checkleaked/scripts/checkleaked.py --help
+```
+
+Output is JSON; plaintext passwords are masked unless you pass `--reveal`; exit code 2 means the API refused the call.
 
 ---
 

@@ -1,0 +1,89 @@
+# CheckLeaked.cc API reference (for the skill)
+
+Full interactive docs: https://api.checkleaked.cc/docs (OpenAPI 3:
+https://api.checkleaked.cc/openapi.json).
+
+## Bases and auth
+
+| Base | Used for | Auth |
+|---|---|---|
+| `https://api.checkleaked.cc/api` | searches, OSINT, tracking, k-anonymity checks | header `api-key: <bot token>` (k-anonymity routes need none) |
+| `https://checkleaked.cc/api` | breach registry, news, plans, stats | none |
+
+Bot token: https://checkleaked.cc/botLinks. The same token works for the MCP
+server (`https://mcp.checkleaked.cc/mcp`, `Authorization: Bearer <token>`).
+
+## Script commands and the routes behind them
+
+| Command | Route | Notes |
+|---|---|---|
+| `email-exposure EMAIL` | `POST /public/breach/email` `{"hash": sha256(lower(email))[:24]}` | Free. Returns `found` and `sources[{name,date}]` |
+| `password-exposure [-]` | `GET /public/pwned/range/{sha1[:5]}` | Free. Script compares suffixes locally → `{pwned,count}` |
+| `breach NAME` | `GET checkleaked.cc/api/breaches/{name}` | Free. Title, Domain, BreachDate, PwnCount, DataClasses, Description |
+| `breaches --search Q` | `POST checkleaked.cc/api/breaches` `{page,itemsPerPage,search,sortBy,sortDesc}` | Free. `{items,total}` |
+| `latest-breach` | `GET checkleaked.cc/api/hibp/latest-breach` | Free |
+| `news [--lang es]` | `GET checkleaked.cc/api/news/latest` | Free |
+| `auth` | `GET /auth` | Key check |
+| `search VALUE --type T` | `GET /leak_check?check=VALUE&type=T` | `found`, `foundWithPass`, `results[{line,email,password,sources,lastBreach}]` |
+| `dehashed VALUE --type T [--page N]` | `POST /dehashed` `{entry,type,page}` | `entries[{entry:{email,name,address,phone,database_name,...}}]`, paginated |
+| `experimental VALUE --type T` | `POST /experimental` `{entry,type}` | Snusbase. Rows with `hasMoreInfo:true` are truncated (`?loadAll=true` on Pro/Plus via `call`) |
+| `crack HASH` | `POST /crack_hash` `{hash}` | `{hash, plain}`; MD5, SHA1, SHA256, NTLM... |
+| `ip [IP]` | `GET /ip?ip=` | Country, region, city, ISP, ASN |
+| `whois DOMAIN` | `GET /domain-whois?domain=` | Registrar, dates, name servers |
+| `ghunt GMAIL` | `GET /ghunt?email=` | Pro/Plus. Google profile, Maps reviews, calendar |
+| `leakradar-email VALUE` | `POST /leakradar/search/email?page=&page_size=` `{email,search}` | Plus/Pro. Infostealer credentials; 1 credit per page that opens new records |
+| `domain-summary DOMAIN [--light]` | `GET /leakradar/domain/summary?domain=&light=` | Plus/Pro. Employee / customer / third-party counts |
+| `track add ENTRY --type T` | `POST /tracking/new` `{entry,type}` | T = email, username, domain |
+| `track list` / `track limits` | `GET /tracking/user` / `GET /tracking/limit` | |
+| `investigate TERM [--type]` | `POST /worm_report` `{term,type}` | Pro. Minutes long; returns a Markdown dossier with sources |
+| `call METHOD PATH [JSON]` | any route | `--query 'a=b&c=d'`, `--site` for the free base, `--no-auth` |
+
+### Search types
+
+- `search --type`: `auto` (detects), `email`, `username`, `keyword`, `domain`,
+  `phone`, `hash`, `password`, `origin` (all accounts of a site), `phash`
+  (password hash). `auto` is refused on the Free plan: pass an explicit type.
+- `dehashed --type`: `email`, `username`, `ip_address`, `name`, `address`,
+  `phone`, `vin`, `free` (all fields). Value 4-50 characters.
+- `experimental --type`: `email`, `username`, `mass` (all fields), `lastip`,
+  `password`, `name`, `hash`. Value 4-50 characters.
+
+### Other useful routes (via `call`)
+
+- `GET /leakradar/domain/report?domain=` — composite domain report.
+- `POST /leakradar/search/advanced` — credential search with filters.
+- `POST /leakradar/dark-web/search` `{query}` — dark-web posts.
+- `POST /tracking/history`, `GET /tracking/history/{id}` — what a monitored entry found (entry ids come from `track list`).
+- `GET /webhook`, `POST /webhook` `{url, format}` — signed `tracking.finding` deliveries to your HTTPS endpoint;
+  `format` = `json` (Zapier, Make, n8n, SIEM), `slack`, `discord`, `teams`, `google_chat` or `auto`. `POST /webhook/test` sends a sample.
+- `POST /deep_report` — structured AI risk report from results you already fetched (Pro).
+
+## Errors
+
+The script prints `{"error": "...", "status": N}` and exits 2.
+
+| Message / status | Meaning | What to tell the user |
+|---|---|---|
+| `Unauthorized` (401) | Key missing, wrong or expired | Copy the bot token again from /botLinks; check the plan is active (`auth`) |
+| `daily_limit`, "Daily ... limit" (429) | Daily lookups used up | Wait for the daily reset or upgrade at https://checkleaked.cc/pricing |
+| `rate_limited` (429) | Too many calls too fast | Wait a few seconds and retry once |
+| Plan / "Plus or Pro" message | Feature not in the plan | Name the plan needed; link /pricing |
+| `success:false` with a message (HTTP 200) | Bad input or upstream engine down | Show the message; try another engine (`dehashed`, `experimental`) |
+| `Could not reach ...` (exit 1) | Network blocked | See SKILL.md section 5 |
+
+## curl equivalents (no Python)
+
+```bash
+# Free: email exposure (send only a hash prefix)
+H=$(printf '%s' 'you@example.com' | tr 'A-Z' 'a-z' | sha256sum | cut -c1-24)
+curl -s -X POST https://api.checkleaked.cc/api/public/breach/email \
+  -H 'content-type: application/json' -d "{\"hash\":\"$H\"}"
+
+# Free: password exposure (match the suffix locally)
+S=$(printf '%s' "$PW" | sha1sum | cut -c1-40 | tr 'a-f' 'A-F')
+curl -s https://api.checkleaked.cc/api/public/pwned/range/${S:0:5} | grep -c "${S:5}"
+
+# Paid: leaked records for an email
+curl -s "https://api.checkleaked.cc/api/leak_check?check=you@example.com&type=email" \
+  -H "api-key: $CHECKLEAKED_API_KEY"
+```

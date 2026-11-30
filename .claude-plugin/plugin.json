@@ -1,0 +1,10 @@
+{
+  "name": "checkleaked",
+  "version": "1.0.0",
+  "description": "Data-breach search and OSINT from CheckLeaked.cc as an Agent Skill: email and password exposure checks (free, k-anonymity), leaked-record search across LeakCheck, Dehashed, Snusbase and LeakRadar, hash cracking, IP and WHOIS lookups, breach monitoring.",
+  "author": { "name": "CheckLeaked.cc", "url": "https://checkleaked.cc" },
+  "homepage": "https://checkleaked.cc/developers",
+  "repository": "https://github.com/EduAir94/CheckLeakedCC",
+  "license": "MIT",
+  "keywords": ["data-breach", "osint", "security", "pwned", "leak-check", "skill"]
+}

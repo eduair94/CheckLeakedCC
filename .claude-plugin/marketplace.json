@@ -1,0 +1,17 @@
+{
+  "name": "checkleaked",
+  "owner": { "name": "CheckLeaked.cc", "url": "https://checkleaked.cc" },
+  "metadata": {
+    "description": "CheckLeaked.cc data-breach search for Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "checkleaked",
+      "source": "./",
+      "description": "Agent Skill: breach exposure checks, leaked-record search, OSINT lookups and monitoring through the CheckLeaked.cc API.",
+      "version": "1.0.0",
+      "category": "security",
+      "homepage": "https://checkleaked.cc/developers"
+    }
+  ]
+}
