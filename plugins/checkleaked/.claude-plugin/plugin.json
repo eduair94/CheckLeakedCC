@@ -10,15 +10,19 @@
   "homepage": "https://checkleaked.cc/developers",
   "repository": "https://github.com/eduair94/CheckLeakedCC",
   "license": "MIT",
-  "keywords": ["security", "data-breach", "osint", "pwned", "password-security", "threat-intelligence"],
+  "keywords": [
+    "security",
+    "data-breach",
+    "osint",
+    "pwned",
+    "password-security",
+    "threat-intelligence"
+  ],
   "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://checkleaked.cc/developers",
   "supportUrl": "https://checkleaked.cc/contact",
   "privacyPolicyUrl": "https://checkleaked.cc/privacyPolicy",
   "termsOfServiceUrl": "https://checkleaked.cc/termsAndConditions",
-  "network": {
-    "hosts": ["mcp.checkleaked.cc"]
-  },
   "userConfig": {
     "api_key": {
       "type": "string",
