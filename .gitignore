@@ -6,3 +6,4 @@ node_modules
 e2e/out.json
 e2e/samples/
 e2e/qt/*.tgz
+checkleaked-chatgpt-plugin.zip

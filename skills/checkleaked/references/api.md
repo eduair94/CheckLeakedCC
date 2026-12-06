@@ -60,7 +60,8 @@ server (`https://mcp.checkleaked.cc/mcp`, `Authorization: Bearer <token>`).
 
 ## Errors
 
-The script prints `{"error": "...", "status": N}` and exits 2.
+The script prints `{"error": "...", "status": N}` and exits 2. When the plan caused the refusal it adds
+`"upgrade": {"pricing": "<pricing link>", "note": "..."}`.
 
 | Message / status | Meaning | What to tell the user |
 |---|---|---|

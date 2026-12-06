@@ -49,8 +49,9 @@ def api_key(required):
     if required and not key:
         raise ApiError(
             "This command needs an API key. Set the %s environment variable to the bot token "
-            "from https://checkleaked.cc/botLinks (free commands: email-exposure, password-exposure, "
-            "breach, breaches, latest-breach, news)." % KEY_ENV
+            "from https://checkleaked.cc/botLinks?utm_source=agent-skill&utm_medium=ai&utm_campaign=key "
+            "(every plan includes one, the free plan too; free commands: email-exposure, "
+            "password-exposure, breach, breaches, latest-breach, news)." % KEY_ENV
         )
     return key
 
@@ -115,6 +116,26 @@ def error_message(payload):
     if isinstance(err, dict):
         err = err.get("message") or json.dumps(err)
     return str(err) if err else None
+
+
+# Refusals a paid plan lifts (the API's own English texts, sent as HTTP 200).
+PLAN_REFUSAL = re.compile(
+    r"max number of checks reached|your plan does not include|free accounts can run|^plan_required$"
+    r"|pro / plus access|not allowed for your current role|max amount of entries in tracking",
+    re.IGNORECASE,
+)
+PRICING_URL = "https://checkleaked.cc/pricing?utm_source=agent-skill&utm_medium=ai&utm_campaign=plan-limit"
+
+
+def upgrade_hint(message):
+    """An `upgrade` block for a refusal the user's plan caused, else None."""
+    if not PLAN_REFUSAL.search((message or "").strip()):
+        return None
+    return {
+        "pricing": PRICING_URL,
+        "note": "The user's CheckLeaked plan sets this limit. Paid plans raise the daily "
+                "searches and add search types. Tell the user and share the link if they want more.",
+    }
 
 
 def mask(value):
@@ -421,6 +442,9 @@ def main(argv=None):
         out = {"error": str(e)}
         if e.status:
             out["status"] = e.status
+        hint = upgrade_hint(str(e))
+        if hint:
+            out["upgrade"] = hint
         print(json.dumps(out, indent=indent, ensure_ascii=False))
         return 2 if e.status else 1
     except KeyboardInterrupt:

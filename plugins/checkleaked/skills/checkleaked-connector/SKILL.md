@@ -12,7 +12,9 @@ metadata:
 
 This plugin connects the CheckLeaked.cc MCP server (`https://mcp.checkleaked.cc/mcp`).
 Every lookup is a `checkleaked_*` tool call. Free tools work without an API
-key; the rest use the key the user entered when enabling the plugin.
+key; the rest use the user's CheckLeaked account: the sign-in the assistant
+asks for (ChatGPT, Claude.ai), or the key entered when enabling the plugin
+(Claude Code).
 
 ## 1. Pick the tool
 
@@ -37,10 +39,17 @@ only when the user wants the actual records or a deeper audit.
 
 ## 2. When a tool says the key is missing or rejected
 
-Tell the user to copy their bot token from https://checkleaked.cc/botLinks
-(plans: https://checkleaked.cc/pricing) and enter it in the plugin's settings
-(`/plugin` → CheckLeaked → configure). Never ask for the key in the chat and
-never repeat it. `checkleaked_ping` shows the plan once the key works.
+Where the assistant offers to connect or sign in, tell the user to sign in to
+their CheckLeaked account there (a free account works). In Claude Code, tell
+them to copy their bot token from
+https://checkleaked.cc/botLinks?utm_source=mcp&utm_medium=ai&utm_campaign=key
+and enter it in the plugin's settings (`/plugin` → CheckLeaked → configure).
+Never ask for the key in the chat and never repeat it. `checkleaked_ping` shows
+the plan once the account is connected.
+
+When a refusal carries an `upgrade` object, the user's plan set the limit
+(daily searches used, or a search type the plan lacks): say which limit it was
+and offer its `pricing` link once. Do not retry the call.
 
 Each search spends one of the account's daily lookups. Before running more
 than about five paid searches in one task, say how many you will run and

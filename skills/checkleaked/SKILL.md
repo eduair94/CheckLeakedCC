@@ -14,7 +14,9 @@ metadata:
 
 All calls go through `scripts/checkleaked.py` (no dependencies). It prints JSON,
 exits 0 on success, 2 when the API refused the call (bad key, plan limit, bad
-input) and 1 on usage or network errors. Run it with `python3` (`python` or
+input) and 1 on usage or network errors. A refusal caused by the user's plan
+(daily searches used, search type not in the plan) also carries an `upgrade`
+object: tell the user what the limit was and offer its `pricing` link once. Run it with `python3` (`python` or
 `py` on Windows), from this skill's directory or by full path.
 
 ```bash
@@ -47,8 +49,11 @@ only when the user wants the actual records or a deeper audit.
 ## 2. API key
 
 Paid commands read `CHECKLEAKED_API_KEY`. If it is missing the script says so;
-then tell the user to copy their bot token from https://checkleaked.cc/botLinks
-(plans: https://checkleaked.cc/pricing) and set it in the environment. Never ask
+then tell the user to copy their bot token from
+https://checkleaked.cc/botLinks?utm_source=agent-skill&utm_medium=ai&utm_campaign=key
+(every plan includes one, the free plan too; plans:
+https://checkleaked.cc/pricing?utm_source=agent-skill&utm_medium=ai&utm_campaign=key)
+and set it in the environment. Never ask
 the user to paste the key into the chat if the environment can be configured
 instead, never print it, and never write it into files you create. Verify a key
 with `auth`.
