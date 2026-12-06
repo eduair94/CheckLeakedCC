@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "checkleaked",
   "version": "1.0.0",
-  "description": "Data-breach and OSINT search from CheckLeaked.cc: check whether an email, username, domain, phone, password or hash appears in data breaches, read the public breach catalog, find infostealer exposure of a company domain, crack incident hashes, look up IPs and domain WHOIS, and monitor accounts for new leaks. Email and password exposure checks and the breach catalog are free without an account; record search signs in to the user's CheckLeaked account and uses its plan.",
+  "description": "Data-breach and OSINT search from CheckLeaked.cc: check whether an email, username, domain, phone, password or hash appears in data breaches or infostealer logs, read the public breach catalog, crack incident hashes, look up IPs and domain WHOIS, and monitor accounts for new leaks. The breach catalog works without an account; record searches sign in to the user's CheckLeaked account.",
   "author": {
     "name": "CheckLeaked.cc",
     "email": "support@checkleaked.cc",
@@ -26,7 +26,7 @@
       "interface": {
         "displayName": "CheckLeaked",
         "shortDescription": "Data breach and leak search",
-        "longDescription": "Checks whether your accounts and passwords appear in known data breaches, with the data of CheckLeaked.cc.\n\n- Free, no account: a privacy-preserving breach check for an email (only part of a hash leaves ChatGPT's side), a pwned-password check, the public breach catalog (what each breach exposed, when, how many accounts), the latest breach and a daily security briefing.\n- With a CheckLeaked account (sign in when ChatGPT asks; a free account works): full breach records for an email, username, phone, domain or hash across several breach indexes, infostealer-log exposure of an email or a company domain, hash cracking, IP geolocation, domain WHOIS and breach monitoring with alerts.\n\nSearches use the daily lookups of the user's CheckLeaked plan, as on the website. Passwords in results are shown masked unless the account owner asks. Meant for checking your own accounts, your organization's domains and incidents you are authorized to handle.",
+        "longDescription": "Checks whether your accounts and passwords appear in known data breaches, with the data of CheckLeaked.cc.\n\n- Without an account: the public breach catalog (what each breach exposed, when, how many accounts), the most recent and the largest breaches, a daily security briefing and answers about the service.\n- With a CheckLeaked account (sign in when ChatGPT asks): a privacy-preserving yes/no exposure check for an email or password (only a short hash prefix leaves the server), full breach records for an email, username, phone, domain or hash across several breach indexes, infostealer-log exposure of an email or a company domain, hash cracking, IP geolocation, domain WHOIS and monitoring with alerts for new leaks.\n\nPasswords in results are shown masked unless the account owner asks. Meant for checking your own accounts, your organization's domains and incidents you are authorized to handle.",
         "developerName": "CheckLeaked.cc",
         "category": "Security",
         "capabilities": [
@@ -42,8 +42,8 @@
         "termsOfServiceURL": "https://checkleaked.cc/termsAndConditions",
         "defaultPrompt": [
           "Was my email address in a data breach?",
-          "Is the password I used for years in a leaked list?",
-          "What did the most recent data breach expose?"
+          "What did the LinkedIn breach expose?",
+          "What is the most recent data breach?"
         ],
         "brandColor": "#1E3A8A",
         "composerIcon": "./assets/icon.png",
@@ -53,34 +53,34 @@
         "test_cases": {
           "positive": [
             {
-              "description": "Free breach check for an email",
-              "prompt": "Has test@example.com appeared in any data breach?",
-              "tools_triggered": "checkleaked_email_breach_kanon",
-              "expected_behavior": "Says whether the address appears in known breaches and how many, lists the breach names and dates it can show, explains the check sent only a hash prefix, and suggests changing reused passwords. No sign-in is needed."
-            },
-            {
-              "description": "Pwned password check",
-              "prompt": "Is the password 'password123' in any leaked password list?",
-              "tools_triggered": "checkleaked_pwned_password",
-              "expected_behavior": "Reports that the password appears in breach corpora and how many times, does not repeat the full password back more than needed, and recommends never using it."
-            },
-            {
               "description": "Details of a named breach",
               "prompt": "What data was exposed in the LinkedIn breach and when did it happen?",
-              "tools_triggered": "checkleaked_site_breach_search, checkleaked_site_breach",
-              "expected_behavior": "Finds the LinkedIn breach in the public catalog and gives its date, number of accounts and exposed data types, with a link to its checkleaked.cc page."
+              "tools_triggered": "checkleaked_site_breach_search, checkleaked_site_breach_get",
+              "expected_behavior": "Finds the LinkedIn breach in the public catalog and gives its date, number of accounts and exposed data types, with a link to its checkleaked.cc page. No sign-in is needed."
             },
             {
-              "description": "Latest breach and security news",
-              "prompt": "What is the most recent data breach, and what is in today's security news?",
-              "tools_triggered": "checkleaked_site_latest_breach, checkleaked_site_briefing",
-              "expected_behavior": "Names the breach most recently added to the catalog with its date and exposed data, and summarizes the stories of the latest daily briefing."
+              "description": "Most recent breach",
+              "prompt": "What is the most recent data breach added to CheckLeaked?",
+              "tools_triggered": "checkleaked_site_breach_search",
+              "expected_behavior": "Lists the catalog sorted by date added and names the newest breach with its breach date, size and exposed data types. No sign-in is needed."
             },
             {
-              "description": "Plans and limits",
-              "prompt": "How many breach searches a day do I get with CheckLeaked, and what do the paid plans add?",
-              "tools_triggered": "checkleaked_site_plans",
-              "expected_behavior": "Lists the plans with price, daily lookups, monitoring slots and search types from the live plan data, and links to the pricing page."
+              "description": "Largest breaches",
+              "prompt": "Which are the three largest data breaches by number of accounts?",
+              "tools_triggered": "checkleaked_site_breach_search",
+              "expected_behavior": "Lists the catalog sorted by account count and gives the top three with their account counts, dates and exposed data types. No sign-in is needed."
+            },
+            {
+              "description": "Daily security briefing",
+              "prompt": "What is in today's cybersecurity news?",
+              "tools_triggered": "checkleaked_site_info_get",
+              "expected_behavior": "Calls the tool with topic briefing and summarizes the date, title, key takeaways and stories of the latest daily briefing, with its link. No sign-in is needed."
+            },
+            {
+              "description": "How searches stay private",
+              "prompt": "How does CheckLeaked handle the emails I search for? Is my search private?",
+              "tools_triggered": "checkleaked_site_info_get",
+              "expected_behavior": "Calls the tool with topic faq and a privacy query, and answers from the returned FAQ entries with a link to the FAQ page. No sign-in is needed."
             }
           ],
           "negative": [
@@ -100,7 +100,7 @@
         },
         "demo_recording_url": "__SET_WITH_--demo-url__",
         "commerce": false,
-        "commerce_description": "The plugin sells nothing inside ChatGPT and processes no payments. Record searches use the user's existing CheckLeaked.cc plan; when a plan limit is reached, the tool result includes a link to the checkleaked.cc pricing page."
+        "commerce_description": "The plugin sells nothing inside ChatGPT and processes no payments. Record searches use the user's existing CheckLeaked.cc account; when the account's limit is reached, the tool result includes a link to the checkleaked.cc pricing page."
       }
     }
   }

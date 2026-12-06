@@ -3,7 +3,23 @@
   "mcpServers": {
     "checkleaked": {
       "type": "streamable-http",
-      "url": "https://mcp.checkleaked.cc/mcp"
+      "url": "https://mcp.checkleaked.cc/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "mixed",
+            "client": {
+              "mode": "dcr"
+            },
+            "authorizationUrl": "https://mcp.checkleaked.cc/authorize",
+            "tokenUrl": "https://mcp.checkleaked.cc/token",
+            "registrationUrl": "https://mcp.checkleaked.cc/register",
+            "baseScopes": [
+              "checkleaked"
+            ]
+          }
+        }
+      }
     }
   }
 }
