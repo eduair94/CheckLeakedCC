@@ -8,6 +8,7 @@
  */
 import { CheckLeakedApiError, CheckLeakedError } from '../errors';
 import { SDK_VERSION } from '../version';
+import { isPlanRefusal, planUpgrade } from './catalog/upsell';
 import { negotiateProtocolVersion } from './protocol';
 import type { CheckLeakedTool } from './tools';
 
@@ -15,7 +16,10 @@ import type { CheckLeakedTool } from './tools';
 const MAX_TOOL_OUTPUT_CHARS = 250_000;
 
 export interface McpServerOptions {
+  /** Listed by tools/list and callable. */
   tools: CheckLeakedTool[];
+  /** Callable but not listed: the former tool names (see `createLegacyTools`). */
+  hiddenTools?: CheckLeakedTool[];
   /** Whether the client has an api key (keyless tools still work without one). */
   hasApiKey?: boolean;
   name?: string;
@@ -34,20 +38,24 @@ interface JsonRpcRequest {
 type JsonRpcReply = { jsonrpc: '2.0'; id: string | number | null; result?: unknown; error?: { code: number; message: string; data?: unknown } };
 
 const INSTRUCTIONS =
-  'CheckLeaked.cc: data-breach search (LeakCheck, Dehashed, Snusbase, LeakRadar stealer logs), hash cracking, GHunt, WHOIS, ' +
-  'breach monitoring with signed webhooks, a public breach registry, free k-anonymity password/email checks, and WormGPT ' +
-  '(AI chat + one-call OSINT investigation). Search tools spend plan lookups/credits; prefer the free k-anonymity and registry ' +
-  'tools when they answer the question. Only search people and assets you are authorized to investigate.';
+  'CheckLeaked.cc: data-breach search (LeakCheck, Dehashed, Snusbase), infostealer logs (LeakRadar), hash cracking, OSINT ' +
+  '(IP, WHOIS, Google account, dark-web posts), breach monitoring with signed webhooks, a public breach catalog, free ' +
+  'k-anonymity exposure checks, and WormGPT (AI chat + one-call OSINT investigation). One tool per resource; pick the operation ' +
+  'with its mode, kind, action, source or topic argument. Searches spend plan lookups or credits: prefer checkleaked_exposure_check ' +
+  'and the checkleaked_site_* tools when they answer the question. Only search people and assets you are authorized to investigate.';
 
 export class CheckLeakedMcpServer {
   private readonly tools: Map<string, CheckLeakedTool>;
+  private readonly listed: CheckLeakedTool[];
   private readonly name: string;
   private readonly version: string;
   private readonly hasApiKey: boolean;
   private readonly log: (message: string) => void;
 
   constructor(opts: McpServerOptions) {
-    this.tools = new Map(opts.tools.map((t) => [t.name, t]));
+    this.listed = opts.tools;
+    // Listed tools win over a hidden one of the same name.
+    this.tools = new Map([...(opts.hiddenTools || []), ...opts.tools].map((t) => [t.name, t]));
     this.name = opts.name || 'checkleakedcc';
     this.version = opts.version || SDK_VERSION;
     this.hasApiKey = opts.hasApiKey !== false;
@@ -109,7 +117,7 @@ export class CheckLeakedMcpServer {
       case 'logging/setLevel':
         return {};
       case 'tools/list':
-        return { tools: [...this.tools.values()].map(describe) };
+        return { tools: this.listed.map(describe) };
       case 'tools/call':
         return this.callTool(params);
       case 'resources/list':
@@ -176,7 +184,9 @@ function stringify(data: unknown): string {
 
 function describeError(err: unknown): string {
   if (err instanceof CheckLeakedApiError) {
-    return JSON.stringify({ error: err.message, code: err.code, status: err.status || undefined, type: err.name }, null, 2);
+    // A refusal the plan can lift also says where to lift it.
+    const upgrade = isPlanRefusal(err.message) ? planUpgrade() : undefined;
+    return JSON.stringify({ error: err.message, code: err.code, status: err.status || undefined, type: err.name, upgrade }, null, 2);
   }
   if (err instanceof CheckLeakedError) return JSON.stringify({ error: err.message, type: err.name }, null, 2);
   return JSON.stringify({ error: (err as Error)?.message || String(err) }, null, 2);

@@ -1,9 +1,10 @@
 import type { CheckLeakedCC } from '../CheckLeakedCC';
+import { CheckLeakedValidationError } from '../errors';
 import type { HttpClient } from '../http';
 import { claudeCodeMcpCommand, mcpConfig, type McpClientName, type McpConfigOptions } from './config';
 import { RemoteMcpClient } from './remote';
 import { CheckLeakedMcpServer, serveStdio, type StdioOptions } from './server';
-import { createCheckLeakedTools, toAnthropicTools, toOpenAITools, type CheckLeakedTool, type CreateToolsOptions } from './tools';
+import { createCheckLeakedTools, createLegacyTools, toAnthropicTools, toOpenAITools, type CheckLeakedTool, type CreateToolsOptions } from './tools';
 
 /**
  * `client.mcp` — Model Context Protocol integration.
@@ -46,16 +47,18 @@ export class McpResource {
     return toOpenAITools(this.tools(opts));
   }
 
-  /** Run one tool by name (validates arguments first). */
+  /** Run one tool by name (validates arguments first). A former tool name runs the tool that replaced it. */
   async runTool(name: string, args?: Record<string, unknown>): Promise<unknown> {
-    const tool = this.tools().find((t) => t.name === name);
-    if (!tool) throw new Error(`Unknown tool: ${name}`);
+    const tools = this.tools();
+    const tool = [...tools, ...createLegacyTools(this.api, tools)].find((t) => t.name === name);
+    if (!tool) throw new CheckLeakedValidationError({ message: `Unknown tool: ${name}`, status: 0, body: undefined, path: name });
     return tool.run(args);
   }
 
-  /** A transport-agnostic MCP server over this client's tools. */
+  /** A transport-agnostic MCP server over this client's tools (former tool names stay callable, unlisted). */
   createServer(opts: CreateToolsOptions & { log?: (m: string) => void } = {}): CheckLeakedMcpServer {
-    return new CheckLeakedMcpServer({ tools: this.tools(opts), hasApiKey: this.http.hasApiKey, log: opts.log });
+    const tools = this.tools(opts);
+    return new CheckLeakedMcpServer({ tools, hiddenTools: createLegacyTools(this.api, tools, opts), hasApiKey: this.http.hasApiKey, log: opts.log });
   }
 
   /** Serve MCP over stdio until stdin closes. */

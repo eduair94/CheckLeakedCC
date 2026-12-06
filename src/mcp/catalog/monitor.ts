@@ -1,0 +1,126 @@
+/**
+ * Monitoring and the saved search history (hosted server: `tools/monitor.ts`).
+ * CheckLeaked re-checks a saved value on a schedule and records a snapshot
+ * whenever new results appear. Two indices run monitors, each with its own
+ * slots, routes and entry types (`tracking/…` and `tracking/leakradar/…`).
+ */
+import type { CheckLeakedCC } from '../../CheckLeakedCC';
+import { CheckLeakedError } from '../../errors';
+import { destructive, input, int, oneOf, readOnly, refuse, routes, str, type Routes, type ToolDef } from './shared';
+
+export const MONITOR_INDICES = ['leakcheck', 'leakradar'] as const;
+type MonitorIndex = (typeof MONITOR_INDICES)[number];
+
+const MONITOR_TYPES: Record<MonitorIndex, readonly string[]> = {
+  // The API accepts exactly these; a username is tracked as `login`.
+  leakcheck: ['email', 'login', 'domain'],
+  leakradar: ['domain', 'raw'],
+};
+const ALL_MONITOR_TYPES = ['email', 'login', 'domain', 'raw'] as const;
+
+const base = (index: MonitorIndex) => (index === 'leakradar' ? 'tracking/leakradar' : 'tracking');
+
+const typeArg = oneOf(ALL_MONITOR_TYPES, 'Entry type. leakcheck: email, login (a username) or domain. leakradar: domain or raw (a keyword found inside raw stealer logs)');
+
+function checkType(tool: string, index: MonitorIndex, type: string | undefined): void {
+  if (!type) refuse(tool, `type is required: one of ${MONITOR_TYPES[index].join(', ')}`);
+  if (!MONITOR_TYPES[index].includes(type)) refuse(tool, `type=${type} cannot be monitored in index=${index}; use one of ${MONITOR_TYPES[index].join(', ')}`);
+}
+
+/** One index's slots and entries, or the reason it could not be read. */
+async function readIndex(r: Routes, index: MonitorIndex): Promise<Record<string, unknown>> {
+  try {
+    const [limit, entries] = await Promise.all([r.get<Record<string, unknown>>(`${base(index)}/limit`), r.get(`${base(index)}/user`)]);
+    return { ...limit, entries };
+  } catch (err) {
+    if (err instanceof CheckLeakedError) return { error: err.message };
+    throw err;
+  }
+}
+
+export function monitorTools(api: CheckLeakedCC): ToolDef[] {
+  const r = routes(api);
+  return [
+    {
+      name: 'checkleaked_monitor_get',
+      description:
+        "Read the account's monitors (values CheckLeaked re-checks on a schedule, recording a snapshot when new results appear). Three reads, chosen by the arguments given: none = every monitored value with the plan's slots, per index { limit, total, entries: [{ entry, type, email_unique_id, ... }] }; `entry` + `type` (as the monitor was added) = that monitor's snapshots [{ id, date, found, changes }]; `snapshot_id` (an id from that list) = the full breach result stored at that check. leakcheck monitors watch breach dumps for an email, login or domain; leakradar monitors watch stealer logs for a domain or raw keyword. Read it before checkleaked_monitor_update (is a slot free? which email_unique_id to remove?). No credits.",
+      inputSchema: input({
+        index: oneOf([...MONITOR_INDICES, 'all'], 'leakcheck, leakradar or all. Listing defaults to all; snapshots and snapshot_id default to leakcheck (all is list-only)'),
+        entry: str('The monitored value, to list its snapshots (with `type`)', { minLength: 1 }),
+        type: typeArg,
+        snapshot_id: { type: ['string', 'integer'], description: "A snapshot id, to read that check's full result" },
+      }),
+      annotations: readOnly('Monitors, slots and snapshots'),
+      handler: async ({ index, entry, type, snapshot_id }) => {
+        const tool = 'checkleaked_monitor_get';
+        if (snapshot_id !== undefined || entry !== undefined) {
+          if (index === 'all') refuse(tool, 'index=all only lists monitors; give leakcheck or leakradar to read snapshots');
+          const one: MonitorIndex = index ?? 'leakcheck';
+          if (snapshot_id !== undefined) return r.get(`${base(one)}/history/${encodeURIComponent(String(snapshot_id))}`);
+          checkType(tool, one, type);
+          return r.post(`${base(one)}/history`, { entry, type });
+        }
+        const wanted: MonitorIndex[] = !index || index === 'all' ? [...MONITOR_INDICES] : [index];
+        const read = await Promise.all(wanted.map((i) => readIndex(r, i)));
+        // One index failing (e.g. a plan without LeakRadar monitors) still shows the other.
+        if (read.every((d) => 'error' in d)) {
+          const reason = read.map((d, n) => `${wanted[n]}: ${d.error}`).join('; ');
+          throw new CheckLeakedError(`monitors unavailable (${reason})`);
+        }
+        return Object.fromEntries(wanted.map((i, n) => [i, read[n]]));
+      },
+    },
+    {
+      name: 'checkleaked_monitor_update',
+      description:
+        "Start or stop monitoring a value. action=add saves `entry` + `type` and uses one of the plan's slots (check free slots with checkleaked_monitor_get); every new finding becomes a history snapshot and is delivered to the account's webhook if one is set (checkleaked_webhook_manage). action=remove stops ONE monitor by its `email_unique_id` from checkleaked_monitor_get (not the numeric id) and frees its slot; its past snapshots stay readable but stop updating. For a one-off search use checkleaked_leaks_search instead.",
+      inputSchema: input(
+        {
+          action: oneOf(['add', 'remove'], 'add a monitor, or remove one'),
+          index: oneOf(MONITOR_INDICES, 'leakcheck (default) = breach-dump monitors for an email, login or domain; leakradar = stealer-log monitors for a domain or a raw keyword'),
+          entry: str('add: the value to monitor (email, login, domain or raw keyword)', { minLength: 4 }),
+          type: typeArg,
+          email_unique_id: str('remove: the monitor email_unique_id, as listed by checkleaked_monitor_get', { minLength: 1 }),
+        },
+        ['action'],
+      ),
+      annotations: destructive('Add or remove a monitor'),
+      handler: async ({ action, index = 'leakcheck', entry, type, email_unique_id }) => {
+        const tool = 'checkleaked_monitor_update';
+        if (action === 'remove') {
+          // The API reads `email_unique_id` and silently does nothing without it.
+          if (!email_unique_id) refuse(tool, 'action=remove needs email_unique_id (from checkleaked_monitor_get)');
+          return r.post(`${base(index)}/delete`, { email_unique_id });
+        }
+        if (!entry) refuse(tool, 'action=add needs `entry`');
+        checkType(tool, index, type);
+        return r.post(`${base(index)}/new`, { entry, type });
+      },
+    },
+    {
+      name: 'checkleaked_search_history_manage',
+      description:
+        "The account's saved search history (My Searches on checkleaked.cc): every checkleaked_leaks_search with source=leakcheck is saved automatically. action=list: past searches newest first, { items: [{ id, date, type, entry, found, foundWithPass }], pagination: { page, pageSize, rowCount, pageCount } }, `entry` filters by substring; no credits. action=get: ONE past search by its `id` from the list, with the result stored at the time { id, date, type, entry, result }, masked for the current plan; no credits, no lookup spent. action=clear: delete the whole history, including the Dehashed and Snusbase searches and the IP address and user agent stored with each; irreversible. Monitors are separate (checkleaked_monitor_get / checkleaked_monitor_update).",
+      inputSchema: input(
+        {
+          action: oneOf(['list', 'get', 'clear'], 'list, get or clear'),
+          id: int('get: the search id from action=list', { minimum: 1 }),
+          entry: str('list: only searches whose value contains this text', { minLength: 1, maxLength: 320 }),
+          page: int('list: 1-based page (default 1)', { minimum: 1 }),
+          page_size: int('list: searches per page, max 100 (default 20)', { minimum: 1, maximum: 100 }),
+        },
+        ['action'],
+      ),
+      annotations: destructive('Saved search history'),
+      handler: async ({ action, id, entry, page, page_size }) => {
+        if (action === 'clear') return r.post('search_history/clear', {});
+        if (action === 'get') {
+          if (id === undefined) refuse('checkleaked_search_history_manage', 'action=get needs `id` (from action=list)');
+          return r.get(`search_history/${id}`);
+        }
+        return r.get('search_history', { entry, page, page_size });
+      },
+    },
+  ];
+}

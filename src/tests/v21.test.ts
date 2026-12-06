@@ -376,33 +376,39 @@ describe('MCP tool catalog', () => {
       expect(t.description.length).toBeGreaterThan(10);
       for (const r of t.inputSchema.required || []) expect(t.inputSchema.properties[r]).toBeDefined();
     }
-    expect(names).toEqual(expect.arrayContaining(['checkleaked_wormgpt_chat', 'checkleaked_ai_investigate', 'checkleaked_webhook_set', 'checkleaked_pwned_password']));
+    expect(names).toHaveLength(16);
+    expect(names).toEqual(expect.arrayContaining(['checkleaked_leaks_search', 'checkleaked_stealer_search', 'checkleaked_webhook_manage', 'checkleaked_exposure_check', 'checkleaked_wormgpt_ask']));
   });
 
   test('filters and function-calling converters', () => {
     expect(createCheckLeakedTools(api, { readOnly: true }).every((t) => t.annotations.readOnlyHint)).toBe(true);
-    expect(createCheckLeakedTools(api, { include: ['checkleaked_ping'] }).map((t) => t.name)).toEqual(['checkleaked_ping']);
+    expect(createCheckLeakedTools(api, { include: ['checkleaked_account_get'] }).map((t) => t.name)).toEqual(['checkleaked_account_get']);
     expect(toAnthropicTools(tools)[0]).toHaveProperty('input_schema');
     expect(toOpenAITools(tools)[0]).toMatchObject({ type: 'function', function: { name: tools[0].name } });
   });
 
   test('validateArgs: required, coercion, enum, unknown keys dropped', () => {
-    const schema = tools.find((t) => t.name === 'checkleaked_dehashed')!.inputSchema;
-    expect(validateArgs('t', schema, { entry: 'john@x.com', type: 'email', page: '2', junk: 1 })).toEqual({ entry: 'john@x.com', type: 'email', page: 2 });
-    expect(() => validateArgs('t', schema, { type: 'email' })).toThrow(/"entry" is required/);
-    expect(() => validateArgs('t', schema, { entry: 'john@x.com', type: 'nope' })).toThrow(/must be one of/);
-    expect(() => validateArgs('t', schema, { entry: 'abc', type: 'email' })).toThrow(/too short/);
+    const schema = tools.find((t) => t.name === 'checkleaked_leaks_search')!.inputSchema;
+    expect(validateArgs('t', schema, { query: 'john@x.com', source: 'dehashed', type: 'email', page: '2', junk: 1 })).toEqual({
+      query: 'john@x.com',
+      source: 'dehashed',
+      type: 'email',
+      page: 2,
+    });
+    expect(() => validateArgs('t', schema, { type: 'email' })).toThrow(/"query" is required/);
+    expect(() => validateArgs('t', schema, { query: 'john@x.com', type: 'nope' })).toThrow(/must be one of/);
+    expect(() => validateArgs('t', schema, { query: 'ab' })).toThrow(/too short/);
   });
 
-  test('tracking tools send the field names the API reads', async () => {
+  test('monitor tools send the field names the API reads', async () => {
     const http = new FakeHttp();
     const a = new CheckLeakedCC({ apiKey: 'k' });
-    (a.tracking as any).http = http;
+    (a as any).http = http;
     const t = createCheckLeakedTools(a);
-    await t.find((x) => x.name === 'checkleaked_tracking_delete')!.run({ email_unique_id: 'abc' });
-    expect(http.last).toMatchObject({ path: '/tracking/delete', body: { email_unique_id: 'abc' } });
-    await t.find((x) => x.name === 'checkleaked_tracking_history')!.run({ entry: 'a@b.com', type: 'email' });
-    expect(http.last).toMatchObject({ path: '/tracking/history', body: { entry: 'a@b.com', type: 'email' } });
+    await t.find((x) => x.name === 'checkleaked_monitor_update')!.run({ action: 'remove', email_unique_id: 'abc' });
+    expect(http.last).toMatchObject({ path: 'tracking/delete', body: { email_unique_id: 'abc' } });
+    await t.find((x) => x.name === 'checkleaked_monitor_get')!.run({ entry: 'a@b.com', type: 'email' });
+    expect(http.last).toMatchObject({ path: 'tracking/history', body: { entry: 'a@b.com', type: 'email' } });
   });
 });
 
@@ -429,7 +435,7 @@ describe('MCP server (JSON-RPC)', () => {
   });
 
   test('keyed tools explain how to add a key; unknown tools are protocol errors', async () => {
-    const r: any = await server.handle({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'checkleaked_ping', arguments: {} } });
+    const r: any = await server.handle({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'checkleaked_account_get', arguments: {} } });
     expect(r.result.isError).toBe(true);
     expect(r.result.content[0].text).toMatch(/CHECKLEAKED_API_KEY/);
     const u: any = await server.handle({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'nope' } });
@@ -438,7 +444,7 @@ describe('MCP server (JSON-RPC)', () => {
 
   test('tools/list exposes annotations', async () => {
     const r: any = await server.handle({ jsonrpc: '2.0', id: 6, method: 'tools/list' });
-    expect(r.result.tools.length).toBeGreaterThan(40);
+    expect(r.result.tools.length).toBe(16);
     expect(r.result.tools[0].annotations).toHaveProperty('readOnlyHint');
   });
 });

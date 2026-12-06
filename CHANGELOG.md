@@ -2,6 +2,26 @@
 
 All notable changes to `checkleakedcc` are documented here. This project follows [Semantic Versioning](https://semver.org).
 
+## 3.0.0
+
+The MCP tool catalog now matches the hosted server at mcp.checkleaked.cc (4.0): one tool per resource instead of one per endpoint. The REST client (`api.leakCheck()`, `api.leakradar`, `api.tracking`, …) is unchanged.
+
+### Changed (breaking for code that names tools)
+
+- `npx checkleakedcc mcp`, `api.mcp.tools()`, `anthropicTools()` and `openAITools()` list **16 tools** instead of 52: the hosted server's 15, with the same names, arguments and checks, plus `checkleaked_wormgpt_ask`. Each tool picks its operation with one argument: `checkleaked_leaks_search` takes `source` (leakcheck, dehashed or snusbase), `checkleaked_stealer_search` takes `mode`, `checkleaked_osint_lookup` takes `kind`, and the `*_manage` tools take `action`.
+- `include` / `exclude` filters take the new names. A former name in `exclude` still hides its alias.
+
+### Kept working
+
+- Every 2.x tool name, and every 3.x name of the hosted server, is still callable through `tools/call`, `api.mcp.runTool()` and `runCheckLeakedTool()`. Old names are not listed. A call is rewritten to the tool that replaced it, including renamed values (for example, leak_check `login` becomes `username`). `checkleaked_leakradar_domain_list`, `checkleaked_leakradar_cross_source` and `checkleaked_leakradar_password_range` have no replacement and stay hidden with their 2.x behavior.
+
+### Added
+
+- `checkleaked_search_history_manage` lists and reads past searches as well as clearing them. `checkleaked_monitor_get` reads both monitor indices in one call. `checkleaked_osint_lookup` (`kind=darkweb`, `post_id`) reads one dark-web post in full.
+- `checkleaked_exposure_check` checks a password against the LeakRadar stealer corpus (`corpus=stealer`) with a range query. Only the 5-character SHA-1 prefix is sent. The 2.x `checkleaked_leakradar_pwned` posted the password itself.
+- A refusal caused by the plan carries an `upgrade` object with the pricing link (daily searches used, search type not in the plan, monitor slots full).
+- `createLegacyTools()` and the `hiddenTools` option of `CheckLeakedMcpServer` serve the former names alongside your own tool list.
+
 ## 2.1.0
 
 Adds the WormGPT integration, an MCP server and client, and the rest of the public API (webhooks, private bots, breach registry, news, WHOIS, name insight, k-anonymity checks, Deep Search AI). Tested on Node.js 20, 22, 24 and 26 (current). No breaking changes.

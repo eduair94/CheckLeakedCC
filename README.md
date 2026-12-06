@@ -416,7 +416,24 @@ Gemini CLI: `gemini extensions install https://github.com/eduair94/CheckLeakedCC
 
 To print a ready-made config, run `npx checkleakedcc mcp-config <claude-desktop|claude-code|cursor|vscode|windsurf> [--local]`. Without `--local`, it prints the hosted-server config.
 
-The local server exposes **52 tools**, covering every SDK area: search, tracking, LeakRadar, OSINT, the registry, webhooks, private bots, WormGPT chat and AI investigations. Every tool carries MCP annotations: `readOnlyHint` marks free lookups, and `destructiveHint` marks deletes. The free tools work without a key. Flags:
+The local server lists **16 tools**, one per resource: the same 15 tools as the hosted server (same names and arguments, so a prompt works against either) plus `checkleaked_wormgpt_ask` for WormGPT chat and AI investigations. Each tool picks its operation with one argument (`source`, `mode`, `kind`, `action` or `topic`):
+
+| Tool | Covers | Key |
+|---|---|---|
+| `checkleaked_site_info_get` | About and pages, plans, FAQ, daily briefing, changelog | no |
+| `checkleaked_site_breach_search`, `checkleaked_site_breach_get` | The public breach catalog | no |
+| `checkleaked_exposure_check` | k-anonymity yes/no for an email or password | no |
+| `checkleaked_account_get` | Plan and searches left today | yes |
+| `checkleaked_leaks_search` | Breach records: LeakCheck, Dehashed, Snusbase | yes |
+| `checkleaked_hash_crack` | Hash to plaintext | yes |
+| `checkleaked_stealer_search`, `checkleaked_stealer_files_search` | Infostealer credentials and raw log files | yes |
+| `checkleaked_osint_lookup` | IP, WHOIS, Google account, name, dark-web posts | yes |
+| `checkleaked_monitor_get`, `checkleaked_monitor_update` | Monitors and their snapshots | yes |
+| `checkleaked_search_history_manage` | Saved searches: list, get, clear | yes |
+| `checkleaked_webhook_manage`, `checkleaked_private_bot_manage` | Webhook and private Discord/Telegram bots | yes |
+| `checkleaked_wormgpt_ask` | WormGPT chat, AI investigation, quota, models | yes |
+
+The 2.x tool names (`checkleaked_leak_check`, `checkleaked_ping`, …) still work: they are not listed, and each call runs the tool that replaced it. Every tool carries MCP annotations: `readOnlyHint` marks free lookups, and `destructiveHint` marks deletes. Flags:
 
 - `--read-only` exposes only lookups that spend nothing.
 - `--include a,b` and `--exclude a,b` choose tools by name.
@@ -439,8 +456,8 @@ for (const block of msg.content) {
 
 ```ts
 const tools = await api.mcp.remote.listTools();                 // works without a key
-const out = await api.mcp.remote.callTool('checkleaked_ping', {});
-const json = await api.mcp.remote.callToolJson('checkleaked_breach_info', { name: 'Adobe' });
+const out = await api.mcp.remote.callTool('checkleaked_account_get', {});
+const json = await api.mcp.remote.callToolJson('checkleaked_site_breach_get', { name: 'Adobe' });
 await api.mcp.remote.close();
 ```
 
@@ -485,8 +502,8 @@ await free.nameInsight('María');
 
 ```bash
 export CHECKLEAKED_API_KEY=…
-npx checkleakedcc tools                                   # list the 52 tools
-npx checkleakedcc call checkleaked_domain_whois '{"domain":"example.com"}'
+npx checkleakedcc tools                                   # list the 16 tools
+npx checkleakedcc call checkleaked_osint_lookup '{"kind":"whois","value":"example.com"}'
 npx checkleakedcc ask "Explain Kerberoasting" --tools     # streams a WormGPT answer
 npx checkleakedcc investigate john@example.com --type email
 npx checkleakedcc mcp                                     # MCP server over stdio

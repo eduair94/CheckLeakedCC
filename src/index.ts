@@ -88,7 +88,7 @@ export { RemoteMcpClient } from './mcp/remote';
 export type { McpCallResult, McpToolDescriptor } from './mcp/remote';
 export { CheckLeakedMcpServer, serveStdio } from './mcp/server';
 export type { McpServerOptions, StdioOptions } from './mcp/server';
-export { createCheckLeakedTools, runCheckLeakedTool, toAnthropicTools, toOpenAITools, validateArgs } from './mcp/tools';
+export { createCheckLeakedTools, createLegacyTools, runCheckLeakedTool, toAnthropicTools, toOpenAITools, validateArgs } from './mcp/tools';
 export type { CheckLeakedTool, CreateToolsOptions, JsonSchema, ToolAnnotations } from './mcp/tools';
 export { claudeCodeMcpCommand, mcpConfig } from './mcp/config';
 export type { McpClientName, McpConfigOptions } from './mcp/config';
