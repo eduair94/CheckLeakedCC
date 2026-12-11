@@ -2,6 +2,26 @@
 
 All notable changes to `checkleakedcc` are documented here. This project follows [Semantic Versioning](https://semver.org).
 
+## 3.1.0
+
+The CLI is now an alternative to the MCP server for agents that have a shell (Claude Code, Codex, Gemini CLI, Cursor): they discover one tool at a time instead of loading every tool definition into their context.
+
+### Added
+
+- Every MCP tool is a command under its short name: `npx checkleakedcc leaks-search you@example.com --type email`. Flags come from the tool's input schema (`--items-per-page` for `itemsPerPage`, `--no-light` for a false boolean, repeated or comma-separated values for lists). Required arguments can be given in order without their flag. `--json '{…}'` passes raw arguments. A value of `-` is read from stdin, so passwords stay out of shell history.
+- `checkleakedcc <tool> --help` (or `checkleakedcc help <tool>`) prints only that tool's usage, description and options: about 3 KB, against about 40 KB for every tool schema.
+- Tool commands shape their JSON for agents: plaintext passwords masked unless `--reveal`, every list cut to 50 items (`--max-rows N`, `0` = all) with a `_truncated` note, `--fields a,b` to keep fewer keys, one line when piped (`--compact`).
+- Exit codes for tool commands: `0` ok, `2` refused by the API (a plan limit adds the `upgrade` block with the pricing link), `1` usage or network error. Argument errors are caught before any request.
+
+### Changed
+
+- `checkleakedcc tools` lists the short command names and points to `<tool> --help`. `tools --json` is unchanged.
+- `call <tool> '<json>'` is unchanged: raw arguments, unmodified result.
+
+### Fixed
+
+- CI's stdio smoke test expected the 2.x catalog (40+ tools) and failed on 3.0.0's 16.
+
 ## 3.0.0
 
 The MCP tool catalog now matches the hosted server at mcp.checkleaked.cc (4.0): one tool per resource instead of one per endpoint. The REST client (`api.leakCheck()`, `api.leakradar`, `api.tracking`, …) is unchanged.

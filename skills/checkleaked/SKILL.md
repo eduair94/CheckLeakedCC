@@ -5,7 +5,7 @@ license: MIT
 compatibility: Needs Python 3.8+ (standard library only) and outbound HTTPS to api.checkleaked.cc and checkleaked.cc. Paid commands need the CHECKLEAKED_API_KEY environment variable.
 metadata:
   author: checkleaked.cc
-  version: "1.0.0"
+  version: "1.1.0"
   homepage: https://checkleaked.cc
   docs: https://api.checkleaked.cc/docs
 ---
@@ -45,6 +45,19 @@ python3 scripts/checkleaked.py <command> --help
 
 Start with the free commands when they answer the question. Use paid search
 only when the user wants the actual records or a deeper audit.
+
+**Not in the table, or no Python?** If Node.js 20+ is available, the npm CLI
+runs the same 16 tools as the CheckLeaked MCP server (stealer logs and files,
+monitors, webhooks, search history, WormGPT) with the same masking, list caps
+and exit codes. Load only what you need:
+
+```bash
+npx -y checkleakedcc tools                 # short list (~1 KB)
+npx -y checkleakedcc <tool> --help         # one tool's options
+npx -y checkleakedcc <tool> <value> [--option value] [--fields a,b]
+```
+
+Prefer this over `call` with raw routes.
 
 ## 2. API key
 
@@ -103,5 +116,6 @@ type and error message see [references/api.md](references/api.md).
   to allow outbound HTTPS, or use the CheckLeaked MCP server if it is
   connected (`https://mcp.checkleaked.cc/mcp`, same key; tools are named
   `checkleaked_*`).
-- No Python: call the HTTP API directly with `curl`, as shown in
+- No Python: use the Node CLI (`npx -y checkleakedcc tools`, see section 1),
+  or call the HTTP API directly with `curl`, as shown in
   [references/api.md](references/api.md).

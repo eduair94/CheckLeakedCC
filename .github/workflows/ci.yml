@@ -31,7 +31,10 @@ jobs:
         run: |
           node dist/cli.js --version
           node dist/cli.js tools > /dev/null
+          node dist/cli.js leaks-search --help | grep -q 'Usage: checkleakedcc leaks-search <query>'
+          node dist/cli.js leaks-search --bogus 1 2>/dev/null; test $? -eq 1
+          env -u CHECKLEAKED_API_KEY node dist/cli.js leaks-search a@b.c 2>/dev/null; test $? -eq 1
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
-            | node dist/cli.js mcp | node -e "const l=require('fs').readFileSync(0,'utf8').trim().split('\n').map(JSON.parse);const t=l.find(m=>m.id===2).result.tools.length;if(t<40)throw new Error('only '+t+' tools');console.log(t+' tools')"
+            | node dist/cli.js mcp | node -e "const l=require('fs').readFileSync(0,'utf8').trim().split('\n').map(JSON.parse);const t=l.find(m=>m.id===2).result.tools.length;if(t<16)throw new Error('only '+t+' tools');console.log(t+' tools')"
       - name: Package contents
         run: npm pack --dry-run

@@ -500,15 +500,36 @@ await free.nameInsight('María');
 
 ## CLI
 
+Every MCP tool is also a command, with flags built from the same schema the MCP server publishes:
+
 ```bash
 export CHECKLEAKED_API_KEY=…
-npx checkleakedcc tools                                   # list the 16 tools
-npx checkleakedcc call checkleaked_osint_lookup '{"kind":"whois","value":"example.com"}'
+npx checkleakedcc tools                                   # short list of the 16 tools (~1 KB)
+npx checkleakedcc leaks-search --help                     # one tool's options (~3 KB)
+npx checkleakedcc leaks-search you@example.com --type email --fields email,password,sources
+npx checkleakedcc site-breach-get LinkedIn                # free, no key
+npx checkleakedcc osint-lookup whois --value example.com
+printf '%s' "$PW" | npx checkleakedcc exposure-check --password -   # "-" reads stdin
+npx checkleakedcc call checkleaked_osint_lookup '{"kind":"whois","value":"example.com"}'   # raw JSON, raw result
 npx checkleakedcc ask "Explain Kerberoasting" --tools     # streams a WormGPT answer
 npx checkleakedcc investigate john@example.com --type email
 npx checkleakedcc mcp                                     # MCP server over stdio
 npx checkleakedcc mcp-config cursor --local
 ```
+
+Tool commands print JSON with plaintext passwords masked (`--reveal` shows them) and every list cut to 50 items (`--max-rows N`, `0` = all; a `_truncated` key says what was cut). `--fields a,b` keeps only those keys of listed objects. Output is one line when piped (`--compact` forces it). Exit codes: `0` ok, `2` the API refused the call (key, plan, input; plan limits add an `upgrade` block with the pricing link), `1` usage or network error. `call` keeps its 3.0 behavior: unmodified result, exit 1 on any error.
+
+### CLI or MCP?
+
+Both run the same 16 tools. Pick by where the agent runs:
+
+| | CLI (`npx checkleakedcc <tool>`) | MCP (`npx checkleakedcc mcp` or `https://mcp.checkleaked.cc/mcp`) |
+|---|---|---|
+| Works in | Agents with a shell on your machine: Claude Code, Codex, Gemini CLI, Cursor's agent, CI | Any MCP client, including ones with no shell: claude.ai, ChatGPT, Claude on your phone |
+| Context cost | Nothing up front; ~1 KB for `tools`, ~3 KB per tool's `--help` when it is needed | Every tool definition (~40 KB) is loaded into each session |
+| Output | Masked, capped, field-picked JSON | Full JSON (capped at the server's size limit) |
+
+A coding agent that can run commands spends fewer tokens with the CLI. Anything remote, or a client without a terminal, needs MCP.
 
 ---
 

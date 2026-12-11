@@ -1,2 +1,2 @@
 /** Package version, sent in the default `User-Agent`. Kept in sync with package.json (a unit test guards it). */
-export const SDK_VERSION = '3.0.0';
+export const SDK_VERSION = '3.1.0';

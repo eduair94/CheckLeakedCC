@@ -3,33 +3,43 @@
  * `checkleakedcc` command line.
  *
  *   npx -y checkleakedcc mcp                     MCP server over stdio (Claude Desktop, Cursor, VS Code…)
- *   npx -y checkleakedcc call <tool> ['<json>']  run any tool, print JSON
+ *   npx -y checkleakedcc <tool> [value] [--flags] run one tool (flags come from its schema)
+ *   npx -y checkleakedcc <tool> --help           that tool's options only
+ *   npx -y checkleakedcc call <tool> ['<json>']  run any tool with raw JSON, print the raw result
  *   npx -y checkleakedcc ask "<question>"        stream a WormGPT answer
  *   npx -y checkleakedcc investigate <subject>   WormGPT OSINT dossier (markdown)
- *   npx -y checkleakedcc tools                   list tools
+ *   npx -y checkleakedcc tools                   short list of the tools
  *   npx -y checkleakedcc mcp-config <client>     print an MCP client config
  *
  * The api key comes from CHECKLEAKED_API_KEY (preferred) or --api-key.
  */
+import { readFileSync } from 'fs';
 import { API_KEY_ENV, CheckLeakedCC } from './CheckLeakedCC';
+import { findTool, parseMaxRows, parseToolArgs, shapeResult, toolFailure, toolHelp, toolList } from './cliTools';
 import { CheckLeakedApiError, CheckLeakedError } from './errors';
 import { claudeCodeMcpCommand, mcpConfig, type McpClientName } from './mcp/config';
-import { createCheckLeakedTools } from './mcp/tools';
+import { createCheckLeakedTools, validateArgs, type CheckLeakedTool } from './mcp/tools';
 import { SDK_VERSION } from './version';
 
 const HELP = `checkleakedcc ${SDK_VERSION} — CheckLeaked.cc SDK command line
 
 Usage:
+  checkleakedcc tools                              Short list of the tools (start here)
+  checkleakedcc <tool> --help                      One tool's options, e.g. checkleakedcc leaks-search --help
+  checkleakedcc <tool> [value] [--option value]    Run one tool, e.g. checkleakedcc leaks-search you@example.com --type email
+      Output is JSON: passwords masked (--reveal), lists cut to 50 (--max-rows N, 0 = all),
+      --fields a,b to keep fewer keys, --compact for one line (the default when piped).
+      Exit codes: 0 ok, 2 refused by the API (key, plan, input), 1 usage or network error.
   checkleakedcc mcp [--read-only] [--include a,b] [--exclude a,b]
       Run the MCP server over stdio. Configure your client with:
         { "command": "npx", "args": ["-y", "checkleakedcc", "mcp"],
           "env": { "${API_KEY_ENV}": "<your key>" } }
-  checkleakedcc call <tool> ['<json arguments>']   Run one tool and print its JSON result
+  checkleakedcc call <tool> ['<json arguments>']   Run a tool by its MCP name with raw JSON; prints the unmodified result
   checkleakedcc ask "<question>" [--tools] [--model <id>] [--system "<prompt>"]
                                                    Stream a WormGPT answer (--tools = agent mode)
   checkleakedcc investigate <subject> [--type email|username|domain|phone|ip|name]
                                                    WormGPT OSINT dossier (Pro), printed as markdown
-  checkleakedcc tools [--json]                     List the available tools
+  checkleakedcc tools --json                       Every tool's full schema (large: prefer <tool> --help)
   checkleakedcc mcp-config <claude-desktop|claude-code|cursor|vscode|windsurf> [--local]
                                                    Print a ready-to-paste MCP client config
   checkleakedcc --version | --help
@@ -70,7 +80,7 @@ function list(v: string | boolean | undefined): string[] | undefined {
   return typeof v === 'string' ? v.split(',').map((x) => x.trim()).filter(Boolean) : undefined;
 }
 
-function client(flags: Parsed['flags']): CheckLeakedCC {
+function client(flags: Record<string, string | boolean | undefined>): CheckLeakedCC {
   const env = process.env;
   const apiKey = (typeof flags['api-key'] === 'string' ? flags['api-key'] : '') || env[API_KEY_ENV] || env.CHECKLEAKED_KEY || '';
   return new CheckLeakedCC({
@@ -93,11 +103,53 @@ function printError(err: unknown): void {
   }
 }
 
+const NO_KEY = `This tool needs a CheckLeaked API key. Set ${API_KEY_ENV} (get one at https://checkleaked.cc/botLinks) or pass --api-key <key>.`;
+
+/** `checkleakedcc <tool> …`: flags from the tool's schema, shaped JSON out, exit 0 / 1 / 2. */
+async function runToolCommand(api: CheckLeakedCC, tool: CheckLeakedTool, argv: string[], helpAsked: boolean): Promise<number> {
+  let compact = !process.stdout.isTTY;
+  const print = (value: unknown, stream: NodeJS.WriteStream = process.stdout) =>
+    stream.write(JSON.stringify(value, null, compact ? undefined : 2) + '\n');
+  try {
+    const { args, globals } = parseToolArgs(tool, argv, () => readFileSync(0, 'utf8'));
+    if (globals.help || helpAsked) {
+      process.stdout.write(toolHelp(tool));
+      return 0;
+    }
+    if (globals.compact) compact = true;
+    const maxRows = parseMaxRows(globals['max-rows']);
+    const fields = typeof globals.fields === 'string' ? list(globals.fields) : undefined;
+    if (tool.requiresApiKey && !api.http.hasApiKey) {
+      print({ error: NO_KEY }, process.stderr);
+      return 1;
+    }
+    // Argument errors are usage errors (exit 1), checked before anything is sent.
+    const result = await tool.run(validateArgs(tool.name, tool.inputSchema, args));
+    print(shapeResult(result, { reveal: !!globals.reveal, maxRows, fields }));
+    return 0;
+  } catch (err) {
+    const { code, body } = toolFailure(err);
+    print(body, process.stderr);
+    return code;
+  }
+}
+
 async function main(argv: string[]): Promise<number> {
   const { positional, flags } = parseArgs(argv);
   const [cmd, ...rest] = positional;
   if (flags.version) {
     process.stdout.write(SDK_VERSION + '\n');
+    return 0;
+  }
+  // --api-key / --base-url anywhere on the line are already in `flags`.
+  const api = client(flags);
+  const tools = createCheckLeakedTools(api);
+  const tool = cmd ? findTool(tools, cmd) : undefined;
+  if (tool) return runToolCommand(api, tool, argv.slice(argv.indexOf(cmd) + 1), !!flags.help);
+  if (cmd === 'help' && rest[0]) {
+    const named = findTool(tools, rest[0]);
+    if (!named) throw new CheckLeakedError(`Unknown tool "${rest[0]}". Run: checkleakedcc tools`);
+    process.stdout.write(toolHelp(named));
     return 0;
   }
   if (flags.help || !cmd || cmd === 'help') {
@@ -159,12 +211,7 @@ async function main(argv: string[]): Promise<number> {
       if (flags.json) {
         process.stdout.write(JSON.stringify(tools.map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations })), null, 2) + '\n');
       } else {
-        const width = Math.max(...tools.map((t) => t.name.length));
-        for (const t of tools) {
-          const tag = !t.requiresApiKey ? 'free ' : t.annotations.readOnlyHint ? 'read ' : 'spend';
-          process.stdout.write(`${t.name.padEnd(width)}  ${tag}  ${t.title}\n`);
-        }
-        process.stdout.write(`\n${tools.length} tools. "free" = no api key needed; "spend" may use credits or change account state.\n`);
+        process.stdout.write(toolList(tools));
       }
       return 0;
     }
