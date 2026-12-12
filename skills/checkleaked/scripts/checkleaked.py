@@ -307,6 +307,29 @@ def cmd_track(a):
     raise ApiError("Unknown track action: " + a.action)
 
 
+HISTORY_ROUTES = {"leakcheck": "/search_history", "dehashed": "/search_history/dehashed",
+                  "snusbase": "/search_history/experimental"}
+
+
+def cmd_history(a):
+    """Saved searches (My Searches). No credits: answers are what was stored when each search ran."""
+    route = HISTORY_ROUTES[a.engine]
+    if a.action == "list":
+        return request("GET", route, query={"page": a.page, "page_size": a.page_size, "entry": a.entry})
+    if a.engine == "leakcheck":
+        if not a.id:
+            raise ApiError("history get needs --id (from history list)")
+        return request("GET", "%s/%d" % (route, a.id))
+    if not a.query:
+        raise ApiError("history get --engine %s needs --query (from history list)" % a.engine)
+    if a.engine == "dehashed":
+        return request("GET", route + "/result", query={"query": a.query, "result_page": a.result_page})
+    if not a.type:
+        raise ApiError("history get --engine snusbase needs --type (the item's type from history list)")
+    return request("GET", route + "/result",
+                   query={"query": a.query, "type": a.type, "wildcard": "true" if a.wildcard else None})
+
+
 def cmd_investigate(a):
     body = {"term": a.term}
     if a.type:
@@ -413,6 +436,17 @@ def build_parser():
     sp.add_argument("action", choices=["add", "list", "limits"])
     sp.add_argument("entry", nargs="?")
     sp.add_argument("--type", choices=["email", "username", "domain"])
+    sp = add("history", cmd_history, "Your saved searches (LeakCheck; DeHashed and Snusbase on Pro) and their stored results, no credits")
+    sp.add_argument("action", choices=["list", "get"])
+    sp.add_argument("--engine", choices=["leakcheck", "dehashed", "snusbase"], default="leakcheck")
+    sp.add_argument("--entry", help="list: only searches whose value contains this text")
+    sp.add_argument("--page", type=int)
+    sp.add_argument("--page-size", type=int)
+    sp.add_argument("--id", type=int, help="get, leakcheck: the search id from the list")
+    sp.add_argument("--query", help="get, dehashed/snusbase: the item's query from the list")
+    sp.add_argument("--result-page", type=int, help="get, dehashed: one of the item's pages (default 1)")
+    sp.add_argument("--type", help="get, snusbase: the item's type from the list")
+    sp.add_argument("--wildcard", action="store_true", help="get, snusbase: the item was a wildcard search")
     sp = add("investigate", cmd_investigate, "AI web + leak investigation, returns a Markdown dossier (Pro, slow: up to 10 min)")
     sp.add_argument("term")
     sp.add_argument("--type", help="email, username, domain, phone, ip or name")

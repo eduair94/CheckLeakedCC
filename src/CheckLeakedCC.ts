@@ -6,6 +6,7 @@ import { BreachesResource } from './resources/BreachesResource';
 import { CoreResource } from './resources/CoreResource';
 import { KanonResource } from './resources/KanonResource';
 import { PrivateBotsResource } from './resources/PrivateBotsResource';
+import { SearchHistoryResource } from './resources/SearchHistoryResource';
 import { NewsResource, SiteResource } from './resources/SiteResource';
 import { NativeTrackingResource } from './resources/TrackingResource';
 import { WebhooksResource } from './resources/WebhooksResource';
@@ -40,6 +41,7 @@ export const API_KEY_ENV = 'CHECKLEAKED_API_KEY';
  *
  * await api.experimental('john@example.com', 'email');   // breach search
  * await api.tracking.add('example.com', 'domain');       // monitoring
+ * await api.searchHistory.dehashed.list();              // saved searches
  * await api.leakradar.domain.report('example.com');      // LeakRadar
  * await api.wormgpt.ask('Summarize CVE-2024-3094');      // WormGPT
  * await api.ai.investigate('john@example.com');          // AI OSINT dossier
@@ -56,6 +58,8 @@ export class CheckLeakedCC {
   public readonly core: CoreResource;
   /** Breach monitoring — `tracking` (native) and `tracking.leakradar`. */
   public readonly tracking: NativeTrackingResource;
+  /** Saved search history (My Searches): LeakCheck, `.dehashed` and `.experimental`. */
+  public readonly searchHistory: SearchHistoryResource;
   /** The full LeakRadar integration. */
   public readonly leakradar: LeakRadarClient;
   /** Signed tracking webhook (Slack / Discord / Teams / Google Chat / JSON). */
@@ -82,6 +86,7 @@ export class CheckLeakedCC {
     this.http = new HttpClient(cfg);
     this.core = new CoreResource(this.http);
     this.tracking = new NativeTrackingResource(this.http);
+    this.searchHistory = new SearchHistoryResource(this.http);
     this.leakradar = new LeakRadarClient(this.http);
     this.webhooks = new WebhooksResource(this.http);
     this.privateBots = new PrivateBotsResource(this.http);

@@ -181,6 +181,44 @@ describe('routes and arguments', () => {
     expect([h.last().method, path(h.last())]).toEqual(['POST', '/search_history/clear']);
   });
 
+  test('search_history_manage: the Dehashed and Snusbase lists and stored results', async () => {
+    const h = harness();
+    const at = () => [path(h.last()), h.last().url.search];
+    await h.run('checkleaked_search_history_manage', { action: 'list', engine: 'dehashed', entry: 'b.co', page: 2 });
+    expect(at()).toEqual(['/search_history/dehashed', '?entry=b.co&page=2']);
+    await h.run('checkleaked_search_history_manage', { action: 'get', engine: 'dehashed', query: 'a@b.co', result_page: 3 });
+    expect(at()).toEqual(['/search_history/dehashed/result', '?query=a%40b.co&result_page=3']);
+    await h.run('checkleaked_search_history_manage', { action: 'list', engine: 'snusbase' });
+    expect(at()).toEqual(['/search_history/experimental', '']);
+    await h.run('checkleaked_search_history_manage', { action: 'get', engine: 'snusbase', query: 'bob', search_type: 'username', wildcard: true });
+    expect(at()).toEqual(['/search_history/experimental/result', '?query=bob&type=username&wildcard=true']);
+    await h.run('checkleaked_search_history_manage', { action: 'clear', engine: 'snusbase' });
+    expect([h.last().method, path(h.last())]).toEqual(['POST', '/search_history/clear']);
+    const before = h.calls.length;
+    await expect(h.run('checkleaked_search_history_manage', { action: 'get', engine: 'dehashed' })).rejects.toThrow(/query/);
+    await expect(h.run('checkleaked_search_history_manage', { action: 'get', engine: 'snusbase', query: 'bob' })).rejects.toThrow(/search_type/);
+    expect(h.calls.length).toBe(before);
+  });
+
+  test('client.searchHistory reaches the same routes', async () => {
+    const h = harness();
+    const at = () => [h.last().method, path(h.last()), h.last().url.search];
+    await h.api.searchHistory.list({ entry: 'gmail', pageSize: 5 });
+    expect(at()).toEqual(['GET', '/search_history', '?page_size=5&entry=gmail']);
+    await h.api.searchHistory.get(9);
+    expect(at()).toEqual(['GET', '/search_history/9', '']);
+    await h.api.searchHistory.dehashed.list({ page: 2 });
+    expect(at()).toEqual(['GET', '/search_history/dehashed', '?page=2']);
+    await h.api.searchHistory.dehashed.get('a@b.co');
+    expect(at()).toEqual(['GET', '/search_history/dehashed/result', '?query=a%40b.co&result_page=1']);
+    await h.api.searchHistory.experimental.list();
+    expect(at()).toEqual(['GET', '/search_history/experimental', '']);
+    await h.api.searchHistory.experimental.get('bob', 'username', true);
+    expect(at()).toEqual(['GET', '/search_history/experimental/result', '?query=bob&type=username&wildcard=true']);
+    await h.api.searchHistory.clear();
+    expect(at()).toEqual(['POST', '/search_history/clear', '']);
+  });
+
   test('site tools shape the open routes and need no key', async () => {
     const h = harness(
       (url) =>

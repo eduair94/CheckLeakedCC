@@ -54,6 +54,10 @@ server (`https://mcp.checkleaked.cc/mcp`, `Authorization: Bearer <token>`).
 - `POST /leakradar/search/advanced` — credential search with filters.
 - `POST /leakradar/dark-web/search` `{query}` — dark-web posts.
 - `POST /tracking/history`, `GET /tracking/history/{id}` — what a monitored entry found (entry ids come from `track list`).
+- `GET /search_history`, `GET /search_history/{id}` — saved LeakCheck searches and one stored result (`history` command).
+- `GET /search_history/dehashed`, `GET /search_history/dehashed/result?query=&result_page=` — saved DeHashed searches (Pro).
+- `GET /search_history/experimental`, `GET /search_history/experimental/result?query=&type=&wildcard=` — saved Snusbase (Experimental) searches (Pro).
+  All of them read what was stored when the search ran: no credits. `POST /search_history/clear` deletes every engine's history.
 - `GET /webhook`, `POST /webhook` `{url, format}` — signed `tracking.finding` deliveries to your HTTPS endpoint;
   `format` = `json` (Zapier, Make, n8n, SIEM), `slack`, `discord`, `teams`, `google_chat` or `auto`. `POST /webhook/test` sends a sample.
 - `POST /deep_report` — structured AI risk report from results you already fetched (Pro).

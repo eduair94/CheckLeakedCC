@@ -2,6 +2,16 @@
 
 All notable changes to `checkleakedcc` are documented here. This project follows [Semantic Versioning](https://semver.org).
 
+## 3.2.0
+
+Your saved DeHashed and Snusbase searches can now be read back over the API, like the LeakCheck ones.
+
+### Added
+
+- `api.searchHistory`: `list()`, `get(id)` and `clear()` for the saved LeakCheck searches, plus `api.searchHistory.dehashed` (`list()`, `get(query, resultPage)`) and `api.searchHistory.experimental` (`list()`, `get(query, type, wildcard)`) for the DeHashed and Snusbase searches (Pro). Reads never spend credits.
+- `checkleaked_search_history_manage` (MCP tool and CLI command `search-history-manage`) takes `engine`: `leakcheck` (default), `dehashed` or `snusbase`. For `get`, DeHashed takes `query` and `result_page`, Snusbase takes `query`, `search_type` and `wildcard`.
+- Agent Skill: `history list|get --engine …` in `scripts/checkleaked.py`.
+
 ## 3.1.0
 
 The CLI is now an alternative to the MCP server for agents that have a shell (Claude Code, Codex, Gemini CLI, Cursor): they discover one tool at a time instead of loading every tool definition into their context.

@@ -130,6 +130,30 @@ await api.tracking.leakradar.history('example.com', 'domain');
 
 ---
 
+## Saved search history (`api.searchHistory`)
+
+Every search you run is saved to My Searches on checkleaked.cc. Reading it back never spends credits: each answer is the result stored when the search ran.
+
+```ts
+// LeakCheck searches (every plan)
+await api.searchHistory.list({ entry: 'example.com', page: 1, pageSize: 50 });
+await api.searchHistory.get(7);                                   // one search + stored result
+
+// DeHashed searches (Pro): each item lists the results `pages` you opened
+const { items } = await api.searchHistory.dehashed.list();
+await api.searchHistory.dehashed.get(items[0].query, items[0].pages[0]);
+
+// Snusbase searches (the site's Experimental search, Pro)
+const exp = await api.searchHistory.experimental.list();
+await api.searchHistory.experimental.get(exp.items[0].query, exp.items[0].type, exp.items[0].wildcard);
+
+await api.searchHistory.clear();                                  // deletes all of it, irreversible
+```
+
+The MCP tool `checkleaked_search_history_manage` and the CLI (`npx checkleakedcc search-history-manage list --engine dehashed`) take an `engine` of `leakcheck`, `dehashed` or `snusbase`.
+
+---
+
 ## LeakRadar (`api.leakradar`)
 
 The complete LeakRadar surface, grouped into scoped resources.

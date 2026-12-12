@@ -288,6 +288,90 @@ export interface TrackingHistoryResult {
 }
 
 // ---------------------------------------------------------------------------
+// Saved search history (My Searches): `client.searchHistory`
+// ---------------------------------------------------------------------------
+
+export interface SearchHistoryListOptions {
+  /** 1-based page (default 1). */
+  page?: number;
+  /** Searches per page, max 100 (default 20). */
+  pageSize?: number;
+  /** Only searches whose value contains this text. */
+  entry?: string;
+}
+
+export interface SearchHistoryPagination {
+  page: number;
+  pageSize: number;
+  rowCount: number;
+  pageCount: number;
+}
+
+/** One saved LeakCheck search in `searchHistory.list()`. */
+export interface SearchHistoryEntryItem {
+  id: number;
+  date: string;
+  type: string;
+  entry: string;
+  found: number;
+  foundWithPass: number;
+}
+
+export interface SearchHistoryList {
+  items: SearchHistoryEntryItem[];
+  pagination: SearchHistoryPagination;
+}
+
+/** `searchHistory.get(id)`: the stored LeakCheck result, masked for the plan. */
+export interface SearchHistoryEntry {
+  id: number;
+  date: string;
+  type: string;
+  entry: string;
+  result: any;
+}
+
+/** One saved Dehashed search; `pages` = the results pages that were opened. */
+export interface DehashedHistoryItem {
+  query: string;
+  pages: number[];
+  total: number;
+  date: string | null;
+}
+
+/** One saved Experimental (Snusbase) search. */
+export interface ExperimentalHistoryItem {
+  query: string;
+  type: string;
+  wildcard: boolean;
+  total: number;
+  date: string | null;
+}
+
+export interface EngineHistoryList<TItem> {
+  engine: 'dehashed' | 'experimental';
+  items: TItem[];
+  pagination: SearchHistoryPagination;
+}
+
+export interface DehashedHistoryResult {
+  engine: 'dehashed';
+  query: string;
+  result_page: number;
+  date: string | null;
+  result: any;
+}
+
+export interface ExperimentalHistoryResult {
+  engine: 'experimental';
+  query: string;
+  type: string;
+  wildcard: boolean;
+  date: string | null;
+  result: any;
+}
+
+// ---------------------------------------------------------------------------
 // LeakRadar — core leak DTOs
 // ---------------------------------------------------------------------------
 

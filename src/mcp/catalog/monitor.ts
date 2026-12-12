@@ -6,7 +6,7 @@
  */
 import type { CheckLeakedCC } from '../../CheckLeakedCC';
 import { CheckLeakedError } from '../../errors';
-import { destructive, input, int, oneOf, readOnly, refuse, routes, str, type Routes, type ToolDef } from './shared';
+import { bool, destructive, input, int, oneOf, readOnly, refuse, routes, str, type Routes, type ToolDef } from './shared';
 
 export const MONITOR_INDICES = ['leakcheck', 'leakradar'] as const;
 type MonitorIndex = (typeof MONITOR_INDICES)[number];
@@ -17,6 +17,18 @@ const MONITOR_TYPES: Record<MonitorIndex, readonly string[]> = {
   leakradar: ['domain', 'raw'],
 };
 const ALL_MONITOR_TYPES = ['email', 'login', 'domain', 'raw'] as const;
+
+/**
+ * My Searches has one list per engine. `snusbase` is the name the other tools
+ * use (checkleaked_leaks_search source=snusbase); the API and the site call it
+ * Experimental.
+ */
+export const HISTORY_ENGINES = ['leakcheck', 'dehashed', 'snusbase'] as const;
+const HISTORY_ROUTES: Record<(typeof HISTORY_ENGINES)[number], string> = {
+  leakcheck: 'search_history',
+  dehashed: 'search_history/dehashed',
+  snusbase: 'search_history/experimental',
+};
 
 const base = (index: MonitorIndex) => (index === 'leakradar' ? 'tracking/leakradar' : 'tracking');
 
@@ -101,11 +113,20 @@ export function monitorTools(api: CheckLeakedCC): ToolDef[] {
     {
       name: 'checkleaked_search_history_manage',
       description:
-        "The account's saved search history (My Searches on checkleaked.cc): every checkleaked_leaks_search with source=leakcheck is saved automatically. action=list: past searches newest first, { items: [{ id, date, type, entry, found, foundWithPass }], pagination: { page, pageSize, rowCount, pageCount } }, `entry` filters by substring; no credits. action=get: ONE past search by its `id` from the list, with the result stored at the time { id, date, type, entry, result }, masked for the current plan; no credits, no lookup spent. action=clear: delete the whole history, including the Dehashed and Snusbase searches and the IP address and user agent stored with each; irreversible. Monitors are separate (checkleaked_monitor_get / checkleaked_monitor_update).",
+        "The account's saved search history (My Searches on checkleaked.cc), one list per engine (`engine`, default leakcheck). Every search is saved automatically. No credits, no lookup spent: answers come from what was stored when the search ran. " +
+        'engine=leakcheck: action=list { items: [{ id, date, type, entry, found, foundWithPass }], pagination: { page, pageSize, rowCount, pageCount } }; action=get needs `id` from the list, returns { id, date, type, entry, result } masked for the current plan. ' +
+        'engine=dehashed (Pro): action=list { engine, items: [{ query, pages, total, date }], pagination }; action=get needs `query` and optionally `result_page` (one of the item\'s `pages`, default 1), returns { engine, query, result_page, date, result }. ' +
+        "engine=snusbase (the site's Experimental search, Pro): action=list { engine, items: [{ query, type, wildcard, total, date }], pagination }; action=get needs `query` and `search_type` (the item's `type`) and the item's `wildcard`, returns { engine, query, type, wildcard, date, result }. " +
+        'action=list filters by substring with `entry`. action=clear deletes the WHOLE history of every engine, with the IP address and user agent stored with each; irreversible, `engine` is ignored. Monitors are separate (checkleaked_monitor_get / checkleaked_monitor_update).',
       inputSchema: input(
         {
           action: oneOf(['list', 'get', 'clear'], 'list, get or clear'),
-          id: int('get: the search id from action=list', { minimum: 1 }),
+          engine: oneOf(HISTORY_ENGINES, "leakcheck (default), dehashed or snusbase (the site's Experimental search); dehashed and snusbase need a Pro plan"),
+          id: int('get, engine=leakcheck: the search id from action=list', { minimum: 1 }),
+          query: str('get, engine=dehashed or snusbase: the item\'s `query` from action=list', { minLength: 1, maxLength: 320 }),
+          result_page: int('get, engine=dehashed: one of the item\'s `pages` (default 1)', { minimum: 1 }),
+          search_type: str('get, engine=snusbase: the item\'s `type` (email, username, ...)', { minLength: 2, maxLength: 30 }),
+          wildcard: bool('get, engine=snusbase: the item\'s `wildcard` (default false)'),
           entry: str('list: only searches whose value contains this text', { minLength: 1, maxLength: 320 }),
           page: int('list: 1-based page (default 1)', { minimum: 1 }),
           page_size: int('list: searches per page, max 100 (default 20)', { minimum: 1, maximum: 100 }),
@@ -113,13 +134,21 @@ export function monitorTools(api: CheckLeakedCC): ToolDef[] {
         ['action'],
       ),
       annotations: destructive('Saved search history'),
-      handler: async ({ action, id, entry, page, page_size }) => {
+      handler: async ({ action, engine = 'leakcheck', id, query, result_page, search_type, wildcard, entry, page, page_size }) => {
+        const tool = 'checkleaked_search_history_manage';
         if (action === 'clear') return r.post('search_history/clear', {});
+        const route = HISTORY_ROUTES[engine as (typeof HISTORY_ENGINES)[number]] || HISTORY_ROUTES.leakcheck;
         if (action === 'get') {
-          if (id === undefined) refuse('checkleaked_search_history_manage', 'action=get needs `id` (from action=list)');
-          return r.get(`search_history/${id}`);
+          if (engine === 'leakcheck') {
+            if (id === undefined) refuse(tool, 'action=get needs `id` (from action=list)');
+            return r.get(`search_history/${id}`);
+          }
+          if (!query) refuse(tool, `action=get with engine=${engine} needs \`query\` (from action=list)`);
+          if (engine === 'dehashed') return r.get(`${route}/result`, { query, result_page });
+          if (!search_type) refuse(tool, "action=get with engine=snusbase needs `search_type` (the item's `type` from action=list)");
+          return r.get(`${route}/result`, { query, type: search_type, wildcard: wildcard ? 'true' : undefined });
         }
-        return r.get('search_history', { entry, page, page_size });
+        return r.get(route, { entry, page, page_size });
       },
     },
   ];

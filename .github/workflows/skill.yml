@@ -48,7 +48,7 @@ jobs:
         run: |
           python -m py_compile scripts/checkleaked.py
           python -I scripts/checkleaked.py --help > /dev/null
-          for c in email-exposure password-exposure breach breaches search dehashed experimental crack ip whois ghunt leakradar-email domain-summary track investigate call; do
+          for c in email-exposure password-exposure breach breaches search dehashed experimental crack ip whois ghunt leakradar-email domain-summary track history investigate call; do
             python -I scripts/checkleaked.py "$c" --help > /dev/null
           done
       - name: Free commands against the live API

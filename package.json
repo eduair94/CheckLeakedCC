@@ -1,6 +1,6 @@
 {
   "name": "checkleakedcc",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Official Node.js / TypeScript SDK + CLI + MCP server for checkleaked.cc — data-breach search (LeakCheck, Dehashed, Snusbase), LeakRadar stealer logs, hash cracking, GHunt, WHOIS, breach monitoring with signed webhooks, WormGPT AI chat & OSINT investigations, and a zero-dependency MCP server (npx checkleakedcc mcp).",
   "type": "commonjs",
   "main": "./dist/index.js",

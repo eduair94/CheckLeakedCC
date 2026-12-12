@@ -40,6 +40,7 @@ python3 scripts/checkleaked.py <command> --help
 | IP geolocation / ISP, domain WHOIS | `ip 1.2.3.4`, `whois example.com` | yes |
 | Google account footprint of a Gmail address | `ghunt user@gmail.com` | Pro/Plus |
 | Alert me when new leaks appear | `track add you@example.com --type email`, `track list`, `track limits` | yes |
+| Searches I already ran, with their stored results (no credits) | `history list --engine leakcheck\|dehashed\|snusbase`, `history get --id 7` / `--engine dehashed --query X` | yes (DeHashed, Snusbase: Pro) |
 | Full AI dossier (web + every engine, slow) | `investigate TERM --type email` | Pro |
 | Anything else in the API docs | `call GET /route --query 'a=b'` or `call POST /route '{"json":1}'` | yes |
 

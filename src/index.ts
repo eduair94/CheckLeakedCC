@@ -40,6 +40,7 @@ export {
 export { BaseResource } from './resources/BaseResource';
 export { CoreResource } from './resources/CoreResource';
 export { NativeTrackingResource, TrackingResource } from './resources/TrackingResource';
+export { DehashedHistoryResource, ExperimentalHistoryResource, SearchHistoryResource } from './resources/SearchHistoryResource';
 export { LeakRadarClient } from './leakradar/LeakRadarClient';
 export { AdvancedResource } from './leakradar/resources/AdvancedResource';
 export { ContainerResource } from './leakradar/resources/ContainerResource';
