@@ -1,6 +1,7 @@
 # Publishes to npm when a `v*` tag is pushed, using npm trusted publishing (OIDC):
 # no NPM_TOKEN secret. One-time setup on npmjs.com → checkleakedcc → Settings →
-# Trusted publishing → GitHub Actions: owner EduAir94, repo CheckLeakedCC,
+# Trusted publishing → GitHub Actions: owner eduair94 (lowercase: npm and
+# provenance match it exactly, as must package.json repository.url), repo CheckLeakedCC,
 # workflow publish.yml. Then: `npm version minor && git push --follow-tags`.
 name: Publish
 

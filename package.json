@@ -44,7 +44,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/EduAir94/CheckLeakedCC.git"
+    "url": "git+https://github.com/eduair94/CheckLeakedCC.git"
   },
   "keywords": [
     "checkleaked",
@@ -79,9 +79,9 @@
   "author": "",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/EduAir94/CheckLeakedCC/issues"
+    "url": "https://github.com/eduair94/CheckLeakedCC/issues"
   },
-  "homepage": "https://github.com/EduAir94/CheckLeakedCC#readme",
+  "homepage": "https://github.com/eduair94/CheckLeakedCC#readme",
   "publishConfig": {
     "access": "public"
   },
