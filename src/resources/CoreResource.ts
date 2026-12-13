@@ -1,4 +1,4 @@
-import { BaseResource } from './BaseResource';
+import { BaseResource, historyOverride } from './BaseResource';
 import type {
   CrackHashResult,
   DehashedOptions,
@@ -47,6 +47,7 @@ export class CoreResource extends BaseResource {
       query: {
         check,
         type,
+        ...historyOverride(opts),
         hideEntry: opts.hideEntry,
         sendEmail: opts.sendEmail,
         sendTelegram: opts.sendTelegram,
@@ -70,6 +71,7 @@ export class CoreResource extends BaseResource {
         page: opts.page,
         wildcard: opts.wildcard,
         regex: opts.regex,
+        ...historyOverride(opts),
         enrichIps: opts.enrichIps,
       },
     });
@@ -89,6 +91,7 @@ export class CoreResource extends BaseResource {
         type,
         wildcard: opts.wildcard,
         loadAll: opts.loadAll,
+        ...historyOverride(opts),
         enrichIps: opts.enrichIps,
       },
     });

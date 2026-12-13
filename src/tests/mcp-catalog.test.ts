@@ -171,6 +171,83 @@ describe('routes and arguments', () => {
     await expect(h.run('checkleaked_monitor_update', { action: 'add', index: 'leakradar', entry: 'a@b.com', type: 'email' })).rejects.toThrow(/cannot be monitored/);
   });
 
+  test('search_history_manage reads and changes only the API history preference', async () => {
+    const tool = 'checkleaked_search_history_manage';
+    const replies = [false, true, false];
+    const h = harness(() => ({ save_history: replies.shift() }));
+    await expect(h.run(tool, { action: 'get_settings' })).resolves.toMatchObject({ save_history: false });
+    expect([h.last().method, path(h.last()), h.last().body]).toEqual(['GET', '/search_settings', undefined]);
+    for (const save_history of [true, false]) {
+      await h.run(tool, { action: 'set_settings', save_history });
+      expect([h.last().method, path(h.last()), h.last().body]).toEqual(['POST', '/search_settings', { save_history }]);
+    }
+    expect(h.calls).toHaveLength(3);
+  });
+
+  test('history consent requires a literal boolean and an explicit action before making any request', async () => {
+    const tool = 'checkleaked_search_history_manage';
+    const h = harness();
+    for (const save_history of [undefined, null, 0, 1, 'false', 'true', {}, []]) {
+      await expect(h.run(tool, { action: 'set_settings', save_history })).rejects.toThrow(/save_history/);
+    }
+    for (const args of [{}, { action: 'invalid' }, { action: 'clear', save_history: false },
+      { action: 'clear', id: 1 }, { action: 'get_settings', engine: 'leakcheck' },
+      { action: 'set_settings', save_history: true, query: 'ignored' }, { action: 'get_settings', save_history: true }]) {
+      await expect(h.run(tool, args)).rejects.toBeInstanceOf(CheckLeakedValidationError);
+    }
+    await expect(h.run(tool, Object.create({ action: 'clear' }))).rejects.toThrow(/action/);
+    await expect(h.run(tool, Object.assign(Object.create({ save_history: true }), { action: 'set_settings' }))).rejects.toThrow(/save_history/);
+    expect(h.calls).toHaveLength(0);
+  });
+
+  test('one-request history opt-outs do not change API settings', async () => {
+    const h = harness();
+    const query = 'sample@example.test';
+    await h.run('checkleaked_leaks_search', { query, save_history: false });
+    expect(h.last().url.searchParams.get('save_history')).toBe('false');
+    for (const source of ['dehashed', 'snusbase']) {
+      await h.run('checkleaked_leaks_search', { source, query, type: 'email', save_history: false });
+      expect(h.last().body.save_history).toBe(false);
+    }
+    expect(h.calls).toHaveLength(3);
+    expect(h.calls.some(c => path(c) === '/search_settings')).toBe(false);
+  });
+
+  test('eligible LeakRadar tools and their aliases keep the opt-out out of forwarded bodies', async () => {
+    const h = harness();
+    const calls: [string, Record<string, unknown>][] = [
+      ['checkleaked_stealer_search', { mode: 'credentials', query: 'sample@example.test' }],
+      ['checkleaked_stealer_search', { mode: 'domain', domain: 'example.test' }],
+      ['checkleaked_stealer_search', { mode: 'filters', url_domain: ['example.test'] }],
+      ['checkleaked_stealer_files_search', { mode: 'blocks', q: 'example.test' }],
+      ['checkleaked_leakradar_email_search', { email: 'sample@example.test' }],
+      ['checkleaked_leakradar_search', { mode: 'domain_summary', domain: 'example.test' }],
+      ['checkleaked_leakradar_advanced_search', { filters: { url_domain: 'example.test' } }],
+    ];
+    for (const [tool, params] of calls) {
+      await h.run(tool, { ...params, save_history: false });
+      expect(h.last().url.searchParams.get('save_history')).toBe('false');
+      expect(h.last().body?.save_history).toBeUndefined();
+    }
+    await h.api.mcp.runTool('checkleaked_leakradar_domain_list', { domain: 'example.test', save_history: false });
+    expect(h.last().url.searchParams.get('save_history')).toBe('false');
+    expect(h.calls).toHaveLength(calls.length + 1);
+  });
+
+  test('search tools cannot opt users in or accept a veto for an unsupported mode', async () => {
+    const h = harness();
+    for (const save_history of [true, 'false', null, 0]) {
+      await expect(h.run('checkleaked_leaks_search', { query: 'sample@example.test', save_history })).rejects.toThrow(/save_history/);
+    }
+    for (const mode of ['sites', 'unlock']) {
+      await expect(h.run('checkleaked_stealer_search', { mode, save_history: false })).rejects.toThrow(/save_history/);
+    }
+    for (const mode of ['lines', 'read', 'parts']) {
+      await expect(h.run('checkleaked_stealer_files_search', { mode, save_history: false })).rejects.toThrow(/save_history/);
+    }
+    expect(h.calls).toHaveLength(0);
+  });
+
   test('search_history_manage: list, get, clear', async () => {
     const h = harness();
     await h.run('checkleaked_search_history_manage', { action: 'list', entry: 'gmail', page_size: 5 });

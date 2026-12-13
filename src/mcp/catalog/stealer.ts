@@ -6,7 +6,7 @@
  * `checkleaked_osint_lookup` (kind=darkweb).
  */
 import type { CheckLeakedCC } from '../../CheckLeakedCC';
-import { bool, defined, input, int, mutating, oneOf, refuse, routes, str, strList, type ToolDef } from './shared';
+import { bool, defined, historyVeto, input, int, mutating, oneOf, refuse, routes, str, strList, type ToolDef } from './shared';
 
 export const STEALER_MODES = ['sites', 'credentials', 'filters', 'domain', 'unlock'] as const;
 export const STEALER_FILE_MODES = ['lines', 'blocks', 'parts', 'read'] as const;
@@ -41,6 +41,7 @@ export function stealerTools(api: CheckLeakedCC): ToolDef[] {
       description: SEARCH_DESCRIPTION,
       inputSchema: input({
         mode: oneOf(STEALER_MODES, 'sites (default), credentials, filters, domain or unlock; see the tool description'),
+        save_history: historyVeto('Only for credentials, filters and domain'),
         query: str(
           'sites: the email, or the SHA-256 hex of the lower-cased email (64 chars, or its first 24). credentials: the email address or username. Required in both',
           { minLength: 1, maxLength: 320 },
@@ -69,6 +70,10 @@ export function stealerTools(api: CheckLeakedCC): ToolDef[] {
       handler: async (args) => {
         const tool = 'checkleaked_stealer_search';
         const mode = args.mode ?? 'sites';
+        const veto = defined(args, ['save_history']);
+        if (args.save_history === false && (mode === 'sites' || mode === 'unlock')) {
+          refuse(tool, 'save_history applies only to credentials, filters and domain searches');
+        }
         const paging = defined(args, ['page', 'page_size']);
         if (mode === 'sites') {
           if (!args.query || args.query.length < 6) refuse(tool, 'mode=sites needs `query`: an email address or its SHA-256 hex');
@@ -76,16 +81,16 @@ export function stealerTools(api: CheckLeakedCC): ToolDef[] {
         }
         if (mode === 'credentials') {
           if (!args.query) refuse(tool, 'mode=credentials needs `query` (an email address or username)');
-          return r.post('leakradar/search/email', { email: args.query, ...defined(args, ['is_email']), ...paging });
+          return r.post('leakradar/search/email', { email: args.query, ...defined(args, ['is_email']), ...paging }, veto);
         }
         if (mode === 'filters') {
           const filters = defined(args, FILTER_FIELDS);
           if (!Object.keys(filters).length) refuse(tool, `mode=filters needs at least one of ${FILTER_FIELDS.join(', ')}`);
-          return r.post('leakradar/search/advanced', { ...filters, ...paging });
+          return r.post('leakradar/search/advanced', { ...filters, ...paging }, veto);
         }
         if (mode === 'domain') {
           if (!args.domain) refuse(tool, 'mode=domain needs `domain`');
-          return r.get('leakradar/domain/summary', args.light !== undefined ? { domain: args.domain, light: args.light } : { domain: args.domain });
+          return r.get('leakradar/domain/summary', { domain: args.domain, ...defined(args, ['light']), ...veto });
         }
         if (!!args.leak_ids === !!args.task_id) refuse(tool, 'mode=unlock needs either leak_ids (to unlock) or task_id (to read a task status)');
         if (args.task_id) return r.get(`leakradar/tasks/${encodeURIComponent(args.task_id)}`);
@@ -99,6 +104,7 @@ export function stealerTools(api: CheckLeakedCC): ToolDef[] {
       description: FILES_DESCRIPTION,
       inputSchema: input({
         mode: oneOf(STEALER_FILE_MODES, 'lines (default), blocks, parts or read; see the tool description'),
+        save_history: historyVeto('Only for blocks'),
         q: str('lines/blocks: full-text query matched inside the raw blocks (required for lines)'),
         container_id: int('blocks: restrict to one container. parts/read: the file container id (required)'),
         entry_path: str('parts/read: the file entry path from a blocks result (required)'),
@@ -120,6 +126,7 @@ export function stealerTools(api: CheckLeakedCC): ToolDef[] {
       handler: async (args) => {
         const tool = 'checkleaked_stealer_files_search';
         const mode = args.mode ?? 'lines';
+        if (args.save_history === false && mode !== 'blocks') refuse(tool, 'save_history applies only to blocks searches');
         if (mode === 'lines') {
           if (!args.q) refuse(tool, 'mode=lines needs `q`');
           // These go on the query string: the API forwards the JSON body verbatim
@@ -133,7 +140,7 @@ export function stealerTools(api: CheckLeakedCC): ToolDef[] {
           if (!body.q && !body.container_id && !body.exts && !body.categories && !body.file_name) {
             refuse(tool, 'mode=blocks needs `q` or at least one filter (container_id, exts, categories, file_name)');
           }
-          return r.post('leakradar/search/raw', body);
+          return r.post('leakradar/search/raw', body, defined(args, ['save_history']));
         }
         if (args.container_id === undefined || !args.entry_path) refuse(tool, `mode=${mode} needs container_id and entry_path`);
         const address = { container_id: args.container_id, entry_path: args.entry_path };

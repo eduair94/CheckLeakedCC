@@ -11,7 +11,7 @@
  */
 import type { CheckLeakedCC } from '../../CheckLeakedCC';
 import { FILTER_ARRAY_FIELDS, FILTER_FIELDS } from './stealer';
-import { bool, input, int, mutating, oneOf, readOnly, str, type ToolDef } from './shared';
+import { bool, historyVeto, input, int, mutating, oneOf, readOnly, str, type ToolDef } from './shared';
 
 type Args = Record<string, unknown>;
 export type LegacyCall = { name: string; arguments: Args };
@@ -173,7 +173,13 @@ export function translateLegacyCall(name: string, args: unknown): LegacyCall | n
   const translate = LEGACY_TOOLS[name];
   if (!translate) return null;
   const next = translate(args && typeof args === 'object' && !Array.isArray(args) ? (args as Args) : {});
-  return { name: next.name, arguments: compact(next.arguments) };
+  // Some older aliases pick fields individually. Preserve the caller's opt-out
+  // even when a legacy translator doesn't know about the new privacy flag.
+  const translated = compact(next.arguments);
+  if (args && typeof args === 'object' && Object.prototype.hasOwnProperty.call(args, 'save_history')) {
+    translated.save_history = (args as Args).save_history;
+  }
+  return { name: next.name, arguments: translated };
 }
 
 /** SDK 2.x tools with no counterpart in the current set: hidden, behaviour unchanged. */
@@ -186,13 +192,16 @@ export function legacyOnlyTools(api: CheckLeakedCC): ToolDef[] {
         {
           domain: str('Domain'),
           bucket: oneOf(['employees', 'customers', 'third_parties', 'all'], 'Bucket (default employees)'),
+          save_history: historyVeto('Domain list'),
           page: int('Page', { minimum: 1 }),
           page_size: int('Rows per page', { minimum: 1, maximum: 100 }),
         },
         ['domain'],
       ),
       annotations: mutating('LeakRadar domain list'),
-      handler: (a) => api.leakradar.domain.list(a.domain, a.bucket || 'employees', { page: a.page, page_size: a.page_size }),
+      handler: (a) => api.leakradar.domain.list(a.domain, a.bucket || 'employees', {
+        page: a.page, page_size: a.page_size, save_history: a.save_history === false ? false : undefined,
+      }),
     },
     {
       name: 'checkleaked_leakradar_cross_source',

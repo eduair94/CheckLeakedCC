@@ -229,12 +229,16 @@ export function parseToolArgs(tool: CheckLeakedTool, argv: string[], readStdin: 
     }
     const prop = byFlag.get(key);
     if (prop) {
-      if (isBooleanProp(props[prop]) && inline === undefined) args[prop] = true;
+      // History consent accepts both --save-history=false and --save-history false.
+      if (prop === 'save_history' && prop in args) throw usageError(tool, 'specify --save-history only once');
+      if (prop === 'save_history' && inline === undefined && /^(true|false)$/i.test(argv[i + 1] || '')) set(prop, next());
+      else if (isBooleanProp(props[prop]) && inline === undefined) args[prop] = true;
       else set(prop, next());
       continue;
     }
     const negated = key.startsWith('no-') ? byFlag.get(key.slice(3)) : undefined;
     if (negated && isBooleanProp(props[negated]) && inline === undefined) {
+      if (negated === 'save_history' && negated in args) throw usageError(tool, 'specify --save-history only once');
       args[negated] = false;
       continue;
     }
@@ -250,6 +254,7 @@ export function parseToolArgs(tool: CheckLeakedTool, argv: string[], readStdin: 
       throw usageError(tool, '--json must be a JSON object');
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw usageError(tool, '--json must be a JSON object');
+    if ('save_history' in parsed && 'save_history' in args) throw usageError(tool, 'specify save_history only once');
     for (const [k, v] of Object.entries(parsed)) if (!(k in args)) args[k] = v;
   }
 

@@ -1,4 +1,4 @@
-import { BaseResource } from '../../resources/BaseResource';
+import { BaseResource, historyOverride } from '../../resources/BaseResource';
 import type {
   ExportJob,
   QueuedTask,
@@ -27,6 +27,7 @@ export class RawResource extends BaseResource {
         page: opts.page,
         page_size: opts.page_size,
         cursor: opts.cursor,
+        ...historyOverride(opts),
         auto_unlock: opts.auto_unlock,
         refresh: opts.refresh,
       },

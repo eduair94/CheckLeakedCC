@@ -1,8 +1,9 @@
-import { BaseResource } from '../../resources/BaseResource';
+import { BaseResource, historyOverride } from '../../resources/BaseResource';
 import { normalizeFilters } from '../filters';
 import type {
   AdvancedSearchOptions,
   AdvancedUnlockOptions,
+  SearchHistoryOverride,
   ExportFormat,
   ExportJob,
   LeakDetails,
@@ -22,15 +23,16 @@ export class AdvancedResource extends BaseResource {
       method: 'POST',
       path: '/leakradar/search/advanced',
       body: normalizeFilters(filters),
-      query: { page: opts.page, page_size: opts.page_size },
+      query: { ...historyOverride(opts), page: opts.page, page_size: opts.page_size },
     });
   }
 
   /** Synchronously unlock matches. Charged per unlocked item. */
-  unlock(filters: LeakSearchFilters, opts: AdvancedUnlockOptions = {}): Promise<LeakDetails[]> {
+  unlock(filters: LeakSearchFilters, opts: AdvancedUnlockOptions & SearchHistoryOverride = {}): Promise<LeakDetails[]> {
     return this.http.request<LeakDetails[]>({
       method: 'POST',
       path: '/leakradar/search/advanced/unlock',
+      query: historyOverride(opts),
       body: { ...normalizeFilters(filters), max: opts.max },
     });
   }

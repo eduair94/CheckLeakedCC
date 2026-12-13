@@ -17,6 +17,11 @@ import type { CheckLeakedTool, JsonSchema, ToolAnnotations } from '../tools';
 export const str = (description: string, extra: JsonSchema = {}): JsonSchema => ({ type: 'string', description, ...extra });
 export const int = (description: string, extra: JsonSchema = {}): JsonSchema => ({ type: 'integer', description, ...extra });
 export const bool = (description: string): JsonSchema => ({ type: 'boolean', description });
+export const historyVeto = (scope: string): JsonSchema => ({
+  type: 'boolean',
+  enum: [false],
+  description: `${scope}. Set false to keep this search out of My Searches. The shared result is still stored. Omit to follow the API preference. This does not change the preference.`,
+});
 export const oneOf = (values: readonly string[], description: string): JsonSchema => ({ type: 'string', enum: values, description });
 export const strList = (description: string, extra: JsonSchema = {}): JsonSchema => ({ type: 'array', items: { type: 'string' }, description, ...extra });
 export const langArg = (description: string): JsonSchema => str(description, { minLength: 2, maxLength: 5 });

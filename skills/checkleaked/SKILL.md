@@ -1,8 +1,8 @@
 ---
 name: checkleaked
-description: Check whether an email, username, domain, phone, password or hash appears in data breaches, and run OSINT lookups (IP, domain WHOIS, Gmail accounts, stealer logs) through the CheckLeaked.cc API. Use when the user asks if an account or password was leaked, hacked or pwned, wants a breach exposure audit of themselves or of a company domain they manage, needs to triage an incident (crack a hash, look up an IP), wants accounts monitored for new leaks, or wants these checks wired into a script, pipeline or automation. Email and password exposure checks are free and need no API key.
+description: Check whether an email, username, domain, phone, password or hash appears in data breaches, and run OSINT lookups (IP, domain WHOIS, Gmail accounts, stealer logs) through the CheckLeaked.cc API. Use when the user asks if an account or password was leaked, hacked or pwned, wants a breach exposure audit of themselves or of a company domain they manage, needs to triage an incident (crack a hash, look up an IP), wants accounts monitored for new leaks, or wants these checks wired into a script, pipeline or automation. Also use it to read or change the API search history preference. Email and password exposure checks are free and need no API key.
 license: MIT
-compatibility: Needs Python 3.8+ (standard library only) and outbound HTTPS to api.checkleaked.cc and checkleaked.cc. Paid commands need the CHECKLEAKED_API_KEY environment variable.
+compatibility: Needs Python 3.8+ (standard library only) and outbound HTTPS to api.checkleaked.cc and checkleaked.cc. Authenticated commands need the CHECKLEAKED_API_KEY environment variable.
 metadata:
   author: checkleaked.cc
   version: "1.1.0"
@@ -40,6 +40,8 @@ python3 scripts/checkleaked.py <command> --help
 | IP geolocation / ISP, domain WHOIS | `ip 1.2.3.4`, `whois example.com` | yes |
 | Google account footprint of a Gmail address | `ghunt user@gmail.com` | Pro/Plus |
 | Alert me when new leaks appear | `track add you@example.com --type email`, `track list`, `track limits` | yes |
+| Check whether future API searches appear in My Searches | `history-settings` | yes |
+| Change the API history preference | `history-settings --save-history true` or `history-settings --save-history false` | yes |
 | Searches I already ran, with their stored results (no credits) | `history list --engine leakcheck\|dehashed\|snusbase`, `history get --id 7` / `--engine dehashed --query X` | yes (DeHashed, Snusbase: Pro) |
 | Full AI dossier (web + every engine, slow) | `investigate TERM --type email` | Pro |
 | Anything else in the API docs | `call GET /route --query 'a=b'` or `call POST /route '{"json":1}'` | yes |
@@ -62,7 +64,7 @@ Prefer this over `call` with raw routes.
 
 ## 2. API key
 
-Paid commands read `CHECKLEAKED_API_KEY`. If it is missing the script says so;
+Authenticated commands read `CHECKLEAKED_API_KEY`. If it is missing the script says so;
 then tell the user to copy their bot token from
 https://checkleaked.cc/botLinks?utm_source=agent-skill&utm_medium=ai&utm_campaign=key
 (every plan includes one, the free plan too; plans:
@@ -75,6 +77,18 @@ with `auth`.
 Each search spends one of the account's daily lookups (LeakRadar, `investigate`
 and `ghunt` have their own credits). Before running more than ~5 paid searches
 in one task, say how many you will run and confirm with the user.
+
+### API search history
+
+Read the current preference with `python3 scripts/checkleaked.py history-settings`.
+It defaults to off, independently of the web and bot settings. Enabling it
+links future eligible API searches to My Searches. Disabling it leaves
+existing links intact. The service keeps the shared result either way.
+
+Only change this account preference when the user explicitly chooses on or
+off. A question about the current setting calls for a read only. For a
+single request, use the per-request opt-out in [the API reference](references/api.md).
+If the service cannot confirm the change, report that instead of assuming success.
 
 ## 3. Rules for handling results
 

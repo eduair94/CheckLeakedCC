@@ -24,6 +24,8 @@ server (`https://mcp.checkleaked.cc/mcp`, `Authorization: Bearer <token>`).
 | `latest-breach` | `GET checkleaked.cc/api/hibp/latest-breach` | Free |
 | `news [--lang es]` | `GET checkleaked.cc/api/news/latest` | Free |
 | `auth` | `GET /auth` | Key check |
+| `history-settings` | `GET /search_settings` | Current account preference for API searches |
+| `history-settings --save-history true` or `false` | `POST /search_settings` | Send a JSON boolean in `save_history` only after the user explicitly chooses the new setting |
 | `search VALUE --type T` | `GET /leak_check?check=VALUE&type=T` | `found`, `foundWithPass`, `results[{line,email,password,sources,lastBreach}]` |
 | `dehashed VALUE --type T [--page N]` | `POST /dehashed` `{entry,type,page}` | `entries[{entry:{email,name,address,phone,database_name,...}}]`, paginated |
 | `experimental VALUE --type T` | `POST /experimental` `{entry,type}` | Snusbase. Rows with `hasMoreInfo:true` are truncated (`?loadAll=true` on Pro/Plus via `call`) |
@@ -37,6 +39,25 @@ server (`https://mcp.checkleaked.cc/mcp`, `Authorization: Bearer <token>`).
 | `track list` / `track limits` | `GET /tracking/user` / `GET /tracking/limit` | |
 | `investigate TERM [--type]` | `POST /worm_report` `{term,type}` | Pro. Minutes long; returns a Markdown dossier with sources |
 | `call METHOD PATH [JSON]` | any route | `--query 'a=b&c=d'`, `--site` for the free base, `--no-auth` |
+
+### API search history
+
+`GET /search_settings` and `POST /search_settings` use the `api-key` header.
+Both return `{"save_history": true}` or `{"save_history": false}`.
+The account default is false. Enabling it links
+future eligible LeakCheck, Dehashed, Experimental and LeakRadar API searches
+to My Searches. The web and bot setting is independent. Turning API history
+off leaves existing links and shared results intact.
+
+To skip a link for one supported request, pass `save_history=false` in the
+query or `{"save_history": false}` as part of the JSON body. Either opt-out
+takes precedence. A per-request `true` cannot enable history for the account.
+The legacy LeakCheck option `hideEntry=true` incurs a credit even if there are no matches.
+
+The npm SDK reads the setting with `await api.searchHistory.getSettings()`.
+After an explicit request to enable it, use
+`await api.searchHistory.setSettings({ save_history: true })`.
+Use `false` to disable it.
 
 ### Search types
 
@@ -57,7 +78,7 @@ server (`https://mcp.checkleaked.cc/mcp`, `Authorization: Bearer <token>`).
 - `GET /search_history`, `GET /search_history/{id}` — saved LeakCheck searches and one stored result (`history` command).
 - `GET /search_history/dehashed`, `GET /search_history/dehashed/result?query=&result_page=` — saved DeHashed searches (Pro).
 - `GET /search_history/experimental`, `GET /search_history/experimental/result?query=&type=&wildcard=` — saved Snusbase (Experimental) searches (Pro).
-  All of them read what was stored when the search ran: no credits. `POST /search_history/clear` deletes every engine's history.
+  These reads return the latest stored results without using credits. Only call `POST /search_history/clear` if the user explicitly requests deletion across all engines.
 - `GET /webhook`, `POST /webhook` `{url, format}` — signed `tracking.finding` deliveries to your HTTPS endpoint;
   `format` = `json` (Zapier, Make, n8n, SIEM), `slack`, `discord`, `teams`, `google_chat` or `auto`. `POST /webhook/test` sends a sample.
 - `POST /deep_report` — structured AI risk report from results you already fetched (Pro).

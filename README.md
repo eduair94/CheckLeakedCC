@@ -132,7 +132,25 @@ await api.tracking.leakradar.history('example.com', 'domain');
 
 ## Saved search history (`api.searchHistory`)
 
-Every search you run is saved to My Searches on checkleaked.cc. Reading it back never spends credits: each answer is the result stored when the search ran.
+Linking eligible API searches to **My Searches** is off by default. Your account shares this preference across the SDK, CLI, MCP and other API clients. Web and bot preferences are separate. CheckLeaked stores the shared query and latest result either way. Turning linking off preserves existing links. Reading a saved result uses no search credits.
+
+```ts
+const { save_history } = await api.searchHistory.getSettings();
+await api.searchHistory.setSettings({ save_history: true });  // enable only with the user's consent
+await api.searchHistory.setSettings({ save_history: false }); // stop linking future requests
+```
+
+To skip a single link, pass `{ save_history: false }` in the options for a supported LeakCheck, Dehashed, Experimental or LeakRadar search. Omit the option to follow the account preference. A search cannot enable linking.
+
+```sh
+npx checkleakedcc@latest search-history-manage get_settings
+npx checkleakedcc@latest search-history-manage set_settings --save-history=true
+npx checkleakedcc@latest search-history-manage set_settings --save-history=false
+```
+
+In chat, ask the connected assistant to check, enable or disable API search history. The `checkleaked_search_history_manage` tool accepts `action=get_settings` or `action=set_settings` with a JSON boolean `save_history`. These actions require an account API key or an authenticated connector. Use `clear` only to remove saved history.
+
+### Read saved results
 
 ```ts
 // LeakCheck searches (every plan)
@@ -453,7 +471,7 @@ The local server lists **16 tools**, one per resource: the same 15 tools as the 
 | `checkleaked_stealer_search`, `checkleaked_stealer_files_search` | Infostealer credentials and raw log files | yes |
 | `checkleaked_osint_lookup` | IP, WHOIS, Google account, name, dark-web posts | yes |
 | `checkleaked_monitor_get`, `checkleaked_monitor_update` | Monitors and their snapshots | yes |
-| `checkleaked_search_history_manage` | Saved searches: list, get, clear | yes |
+| `checkleaked_search_history_manage` | Manage API history settings, list, reopen or clear saved searches | yes |
 | `checkleaked_webhook_manage`, `checkleaked_private_bot_manage` | Webhook and private Discord/Telegram bots | yes |
 | `checkleaked_wormgpt_ask` | WormGPT chat, AI investigation, quota, models | yes |
 

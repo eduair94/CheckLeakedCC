@@ -1,7 +1,7 @@
 {
   "name": "checkleaked",
   "displayName": "CheckLeaked",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Check whether an email, username, domain, phone, password or hash appears in data breaches, and run OSINT lookups (IP, domain WHOIS, Gmail accounts, stealer logs) through the CheckLeaked.cc connector. Email and password exposure checks are free; record search needs a CheckLeaked.cc API key.",
   "author": {
     "name": "CheckLeaked.cc",

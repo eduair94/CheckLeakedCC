@@ -311,8 +311,22 @@ HISTORY_ROUTES = {"leakcheck": "/search_history", "dehashed": "/search_history/d
                   "snusbase": "/search_history/experimental"}
 
 
+def cmd_history_settings(a):
+    """Read the API preference by default. Only an explicit boolean updates it."""
+    enabled = {"true": True, "false": False, None: None}[a.save_history]
+    if enabled is None:
+        result = request("GET", "/search_settings")
+    else:
+        result = request("POST", "/search_settings", body={"save_history": enabled})
+    if not isinstance(result, dict) or not isinstance(result.get("save_history"), bool):
+        raise ApiError("The API did not return a valid history preference")
+    if enabled is not None and result["save_history"] != enabled:
+        raise ApiError("The API did not confirm the requested history preference")
+    return {"save_history": result["save_history"]}
+
+
 def cmd_history(a):
-    """Saved searches (My Searches). No credits: answers are what was stored when each search ran."""
+    """Read linked searches and their latest stored results without using credits."""
     route = HISTORY_ROUTES[a.engine]
     if a.action == "list":
         return request("GET", route, query={"page": a.page, "page_size": a.page_size, "entry": a.entry})
@@ -436,6 +450,10 @@ def build_parser():
     sp.add_argument("action", choices=["add", "list", "limits"])
     sp.add_argument("entry", nargs="?")
     sp.add_argument("--type", choices=["email", "username", "domain"])
+    sp = add("history-settings", cmd_history_settings, "Read the API history preference or explicitly change it for future requests")
+    sp.allow_abbrev = False
+    sp.add_argument("--save-history", choices=["true", "false"],
+                    help="link eligible API searches to My Searches (true) or stop adding links (false)")
     sp = add("history", cmd_history, "Your saved searches (LeakCheck; DeHashed and Snusbase on Pro) and their stored results, no credits")
     sp.add_argument("action", choices=["list", "get"])
     sp.add_argument("--engine", choices=["leakcheck", "dehashed", "snusbase"], default="leakcheck")

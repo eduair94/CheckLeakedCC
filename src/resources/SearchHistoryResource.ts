@@ -9,6 +9,7 @@ import type {
   SearchHistoryEntry,
   SearchHistoryList,
   SearchHistoryListOptions,
+  SearchHistorySettings,
 } from '../types';
 
 const listQuery = (opts: SearchHistoryListOptions = {}) => ({ page: opts.page, page_size: opts.pageSize, entry: opts.entry });
@@ -50,8 +51,8 @@ export class ExperimentalHistoryResource extends BaseResource {
 }
 
 /**
- * The account's saved search history (My Searches on checkleaked.cc). Every
- * search is saved automatically; reading it never spends credits.
+ * My Searches on checkleaked.cc. Linking new API searches is opt-in and
+ * independent of shared storage. Reading a linked result never spends credits.
  *
  * ```ts
  * await api.searchHistory.list({ entry: 'example.com' });       // LeakCheck
@@ -71,6 +72,29 @@ export class SearchHistoryResource extends BaseResource {
     super(http);
     this.dehashed = new DehashedHistoryResource(http);
     this.experimental = new ExperimentalHistoryResource(http);
+  }
+
+  /** Read this account's API and MCP history preference (off by default). */
+  async getSettings(): Promise<SearchHistorySettings> {
+    const result = await this.http.request<SearchHistorySettings>({ method: 'GET', path: '/search_settings' });
+    if (typeof result?.save_history !== 'boolean') throw new Error('Invalid search history settings response');
+    return { save_history: result.save_history };
+  }
+
+  /** Link future API and MCP searches to My Searches or stop linking them. Existing links are preserved. */
+  async setSettings(settings: SearchHistorySettings): Promise<SearchHistorySettings> {
+    const enabled = settings?.save_history;
+    if (typeof enabled !== 'boolean' || !Object.prototype.hasOwnProperty.call(settings, 'save_history')) {
+      throw new TypeError('save_history must be an explicit boolean');
+    }
+    const result = await this.http.request<SearchHistorySettings>({
+      method: 'POST',
+      path: '/search_settings',
+      body: { save_history: enabled },
+      retry: false,
+    });
+    if (result?.save_history !== enabled) throw new Error('Search history setting was not confirmed');
+    return { save_history: enabled };
   }
 
   /** Saved LeakCheck searches, newest first. */

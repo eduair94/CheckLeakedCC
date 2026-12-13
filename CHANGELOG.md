@@ -2,6 +2,12 @@
 
 All notable changes to `checkleakedcc` are documented here. This project follows [Semantic Versioning](https://semver.org).
 
+## 3.3.0
+
+- Read and change the account's API history preference with `api.searchHistory.getSettings()` and `setSettings({ save_history })`, the CLI or MCP. Linking is off by default.
+- Omit one eligible search from My Searches with `save_history: false`. The shared query and latest result are still stored. Existing links and web and bot settings are unchanged.
+- The agent skill supports `history-settings` to read the preference and `--save-history true|false` to change it.
+
 ## 3.2.0
 
 Your saved DeHashed and Snusbase searches can now be read back over the API, like the LeakCheck ones.

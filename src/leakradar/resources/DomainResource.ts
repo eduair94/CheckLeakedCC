@@ -1,4 +1,4 @@
-import { BaseResource } from '../../resources/BaseResource';
+import { BaseResource, historyOverride } from '../../resources/BaseResource';
 import type {
   DomainBucket,
   DomainBucketWithAll,
@@ -7,6 +7,7 @@ import type {
   DomainReport,
   DomainSummaryOptions,
   DomainSummaryResponse,
+  SearchHistoryOverride,
   LeakDetails,
   Paginated,
 } from '../../types';
@@ -20,7 +21,7 @@ export class DomainResource extends BaseResource {
     return this.http.request<DomainSummaryResponse>({
       method: 'GET',
       path: '/leakradar/domain/summary',
-      query: { domain, light: opts.light, include_search_count: opts.include_search_count, refresh: opts.refresh },
+      query: { ...historyOverride(opts), domain, light: opts.light, include_search_count: opts.include_search_count, refresh: opts.refresh },
     });
   }
 
@@ -30,6 +31,7 @@ export class DomainResource extends BaseResource {
       method: 'GET',
       path: `/leakradar/domain/${encodeURIComponent(domain)}/${bucket}`,
       query: {
+        ...historyOverride(opts),
         page: opts.page,
         page_size: opts.page_size,
         search: opts.search,
@@ -61,7 +63,7 @@ export class DomainResource extends BaseResource {
     return this.http.request<Paginated<Record<string, any>>>({
       method: 'GET',
       path: `/leakradar/domain/${encodeURIComponent(domain)}/subdomains`,
-      query: { page: opts.page, page_size: opts.page_size, search: opts.search, refresh: opts.refresh },
+      query: { ...historyOverride(opts), page: opts.page, page_size: opts.page_size, search: opts.search, refresh: opts.refresh },
     });
   }
 
@@ -70,7 +72,7 @@ export class DomainResource extends BaseResource {
     return this.http.request<Paginated<Record<string, any>>>({
       method: 'GET',
       path: `/leakradar/domain/${encodeURIComponent(domain)}/urls`,
-      query: { page: opts.page, page_size: opts.page_size, search: opts.search, refresh: opts.refresh },
+      query: { ...historyOverride(opts), page: opts.page, page_size: opts.page_size, search: opts.search, refresh: opts.refresh },
     });
   }
 
@@ -78,11 +80,11 @@ export class DomainResource extends BaseResource {
    * Composite domain audit in one call: summary + first page of each bucket +
    * first page of subdomains and urls. Sub-calls fail independently (`_errors`).
    */
-  report(domain: string, refresh?: boolean): Promise<DomainReport> {
+  report(domain: string, refresh?: boolean, opts: SearchHistoryOverride = {}): Promise<DomainReport> {
     return this.http.request<DomainReport>({
       method: 'GET',
       path: '/leakradar/domain/report',
-      query: { domain, refresh },
+      query: { ...historyOverride(opts), domain, refresh },
     });
   }
 

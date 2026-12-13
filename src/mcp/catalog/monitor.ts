@@ -113,14 +113,16 @@ export function monitorTools(api: CheckLeakedCC): ToolDef[] {
     {
       name: 'checkleaked_search_history_manage',
       description:
-        "The account's saved search history (My Searches on checkleaked.cc), one list per engine (`engine`, default leakcheck). Every search is saved automatically. No credits, no lookup spent: answers come from what was stored when the search ran. " +
+        "Manage My Searches on checkleaked.cc. The shared query and latest result are stored either way. Only searches linked to your account appear in its history. Reading history uses no credits. " +
+        'action=get_settings reads the API and MCP history preference, off by default. Only on explicit user request, use action=set_settings with boolean `save_history` to link future eligible API and MCP searches (true) or stop linking them (false). Existing history and website and bot preferences are unchanged. Never use clear to disable history. ' +
         'engine=leakcheck: action=list { items: [{ id, date, type, entry, found, foundWithPass }], pagination: { page, pageSize, rowCount, pageCount } }; action=get needs `id` from the list, returns { id, date, type, entry, result } masked for the current plan. ' +
         'engine=dehashed (Pro): action=list { engine, items: [{ query, pages, total, date }], pagination }; action=get needs `query` and optionally `result_page` (one of the item\'s `pages`, default 1), returns { engine, query, result_page, date, result }. ' +
         "engine=snusbase (the site's Experimental search, Pro): action=list { engine, items: [{ query, type, wildcard, total, date }], pagination }; action=get needs `query` and `search_type` (the item's `type`) and the item's `wildcard`, returns { engine, query, type, wildcard, date, result }. " +
         'action=list filters by substring with `entry`. action=clear deletes the WHOLE history of every engine, with the IP address and user agent stored with each; irreversible, `engine` is ignored. Monitors are separate (checkleaked_monitor_get / checkleaked_monitor_update).',
       inputSchema: input(
         {
-          action: oneOf(['list', 'get', 'clear'], 'list, get or clear'),
+          action: oneOf(['list', 'get', 'get_settings', 'set_settings', 'clear'], 'List or read saved results, read or change the API history preference, or clear history'),
+          save_history: bool('Required only for set_settings. Link future eligible API searches to My Searches (true) or leave them unlinked (false).'),
           engine: oneOf(HISTORY_ENGINES, "leakcheck (default), dehashed or snusbase (the site's Experimental search); dehashed and snusbase need a Pro plan"),
           id: int('get, engine=leakcheck: the search id from action=list', { minimum: 1 }),
           query: str('get, engine=dehashed or snusbase: the item\'s `query` from action=list', { minLength: 1, maxLength: 320 }),
@@ -134,9 +136,25 @@ export function monitorTools(api: CheckLeakedCC): ToolDef[] {
         ['action'],
       ),
       annotations: destructive('Saved search history'),
-      handler: async ({ action, engine = 'leakcheck', id, query, result_page, search_type, wildcard, entry, page, page_size }) => {
+      handler: async ({ action, save_history, ...fields }) => {
         const tool = 'checkleaked_search_history_manage';
-        if (action === 'clear') return r.post('search_history/clear', {});
+        if ((action === 'get_settings' || action === 'set_settings') && Object.values(fields).some((v) => v !== undefined)) {
+          refuse(tool, 'Preferences apply across engines. Omit search fields.');
+        }
+        if (action === 'set_settings') {
+          if (typeof save_history !== 'boolean') refuse(tool, 'action=set_settings needs an explicit boolean `save_history`');
+          return api.searchHistory.setSettings({ save_history });
+        }
+        if (save_history !== undefined) refuse(tool, '`save_history` only applies to action=set_settings');
+        if (action === 'get_settings') return api.searchHistory.getSettings();
+        if (action === 'clear') {
+          if (Object.entries(fields).some(([key, v]) => key !== 'engine' && v !== undefined)) {
+            refuse(tool, 'Clear removes all history. Omit individual search fields.');
+          }
+          return r.post('search_history/clear', {});
+        }
+        const { engine = 'leakcheck', id, query, result_page, search_type, wildcard, entry, page, page_size } = fields;
+        if (action !== 'list' && action !== 'get') refuse(tool, 'Unknown history action');
         const route = HISTORY_ROUTES[engine as (typeof HISTORY_ENGINES)[number]] || HISTORY_ROUTES.leakcheck;
         if (action === 'get') {
           if (engine === 'leakcheck') {

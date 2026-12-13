@@ -5,7 +5,7 @@
 import type { CheckLeakedCC } from '../../CheckLeakedCC';
 import { digestHex } from '../../crypto';
 import { matchPwnedRange, PWNED_PREFIX_LENGTH } from '../../resources/KanonResource';
-import { input, int, mutating, oneOf, readOnly, refuse, routes, str, type ToolDef } from './shared';
+import { historyVeto, input, int, mutating, oneOf, readOnly, refuse, routes, str, type ToolDef } from './shared';
 
 /** The three breach-dump indices and the `type` values each accepts. */
 export const LEAK_SOURCES = ['leakcheck', 'dehashed', 'snusbase'] as const;
@@ -89,11 +89,12 @@ export function searchTools(api: CheckLeakedCC): ToolDef[] {
             'What `query` is; each source accepts its own set. leakcheck: auto (default, detects email/phone/hash/username), email, username, phone, domain (every account on that email domain), origin (credentials leaked FROM that website), keyword (substring), password, email_hash (SHA-256 of an email, may be cut to 24 chars), password_hash (SHA-256). dehashed (required): email, username, phone, name, address, ip_address, vin, license_plate, cryptocurrency_address, free (raw query across all fields). snusbase (required): email, username, name, password, password_hash, lastip (last login IP), email_prefix (emails starting with `query`)',
           ),
           page: int('Result page, 1-based; dehashed only (see `pages` in its response)', { minimum: 1 }),
+          save_history: historyVeto('All sources'),
         },
         ['query'],
       ),
       annotations: mutating('Search leaked records'),
-      handler: async ({ query, source = 'leakcheck', type, page }) => {
+      handler: async ({ query, source = 'leakcheck', type, page, save_history }) => {
         const tool = 'checkleaked_leaks_search';
         const src = source as LeakSource;
         const allowed = LEAK_TYPES[src];
@@ -103,9 +104,10 @@ export function searchTools(api: CheckLeakedCC): ToolDef[] {
         if (src !== 'leakcheck' && (query.length < 4 || query.length > 50)) refuse(tool, `source=${src} takes a query of 4-50 characters`);
         if (page !== undefined && src !== 'dehashed') refuse(tool, 'page applies to source=dehashed only');
         const apiType = API_TYPE[src][picked] ?? picked;
-        if (src === 'leakcheck') return r.get('leak_check', { check: query, type: apiType });
-        if (src === 'dehashed') return r.post('dehashed', page ? { entry: query, type: apiType, page } : { entry: query, type: apiType });
-        return r.post('experimental', { entry: query, type: apiType });
+        const veto = save_history === false ? { save_history: false } : {};
+        if (src === 'leakcheck') return r.get('leak_check', { check: query, type: apiType, ...veto });
+        if (src === 'dehashed') return r.post('dehashed', { entry: query, type: apiType, ...(page ? { page } : {}), ...veto });
+        return r.post('experimental', { entry: query, type: apiType, ...veto });
       },
     },
     {

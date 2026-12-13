@@ -3,7 +3,7 @@
   "name": "io.github.eduair94/checkleakedcc",
   "title": "CheckLeaked (local)",
   "description": "Breach search, LeakRadar, OSINT, monitoring webhooks and WormGPT for CheckLeaked.cc, over stdio.",
-  "version": "2.1.0",
+  "version": "3.3.0",
   "websiteUrl": "https://checkleaked.cc",
   "repository": {
     "url": "https://github.com/EduAir94/CheckLeakedCC",
@@ -14,7 +14,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "checkleakedcc",
-      "version": "2.1.0",
+      "version": "3.3.0",
       "transport": { "type": "stdio" },
       "packageArguments": [{ "type": "positional", "value": "mcp" }],
       "environmentVariables": [

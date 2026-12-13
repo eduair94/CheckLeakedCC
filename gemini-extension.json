@@ -1,6 +1,6 @@
 {
   "name": "checkleaked",
-  "version": "2.1.0",
+  "version": "3.3.0",
   "description": "Data-breach search, password exposure checks and OSINT lookups from CheckLeaked.cc. Free tools work without a key.",
   "mcpServers": {
     "checkleaked": {

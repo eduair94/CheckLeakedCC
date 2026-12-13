@@ -9,7 +9,7 @@
       "name": "checkleaked",
       "source": "./",
       "description": "Agent Skill: breach exposure checks, leaked-record search, OSINT lookups and monitoring through the CheckLeaked.cc API.",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "security",
       "homepage": "https://checkleaked.cc/developers"
     }

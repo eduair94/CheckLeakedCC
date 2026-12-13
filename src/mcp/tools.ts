@@ -162,11 +162,16 @@ export function validateArgs(tool: string, schema: JsonSchema, args: unknown): R
   const input = (args || {}) as Record<string, unknown>;
   const props = schema.properties || {};
   const out: Record<string, any> = {};
+  // A prototype must never supply an action or account preference.
+  const ownValue = (key: string): unknown => Object.prototype.hasOwnProperty.call(input, key) ? input[key] : undefined;
   for (const key of schema.required || []) {
-    if (input[key] === undefined || input[key] === null || input[key] === '') throw fail(`"${key}" is required`);
+    const value = ownValue(key);
+    if (value === undefined || value === null || value === '') throw fail(`"${key}" is required`);
   }
   for (const [key, prop] of Object.entries(props)) {
-    let v = input[key];
+    let v = ownValue(key);
+    // Consent must be a JSON boolean. Keep legacy string conversion for unrelated flags.
+    if (key === 'save_history' && v !== undefined && typeof v !== 'boolean') throw fail('"save_history" must be a boolean');
     if (v === undefined || v === null) continue;
     const types = Array.isArray(prop.type) ? prop.type : prop.type ? [prop.type] : [];
     if (types.includes('integer') && !types.includes('string') && typeof v === 'string' && /^-?\d+$/.test(v.trim())) v = Number(v);

@@ -94,7 +94,17 @@ export type LeakCheckType =
   | 'phash'
   | 'free';
 
-export interface ExperimentalOptions {
+/** Account-wide API and MCP preference. Website and bot settings are independent. */
+export interface SearchHistorySettings {
+  save_history: boolean;
+}
+
+export type SearchHistoryOverride = {
+  /** Omit this search from My Searches. Shared storage and the account preference are unchanged. */
+  save_history?: false;
+};
+
+export interface ExperimentalOptions extends SearchHistoryOverride {
   /** Enable wildcard/partial matching. */
   wildcard?: boolean;
   /** Bulk-load all truncated `moreInfo` and merge into results (pro/plus only). */
@@ -103,7 +113,7 @@ export interface ExperimentalOptions {
   enrichIps?: boolean;
 }
 
-export interface DehashedOptions {
+export interface DehashedOptions extends SearchHistoryOverride {
   /** Result page (default 1). */
   page?: number;
   /** Enable wildcard matching. */
@@ -114,7 +124,7 @@ export interface DehashedOptions {
   enrichIps?: boolean;
 }
 
-export interface LeakCheckOptions {
+export interface LeakCheckOptions extends SearchHistoryOverride {
   /** Do not save the search to "My Searches". */
   hideEntry?: boolean;
   sendEmail?: boolean;
@@ -438,7 +448,7 @@ export interface LeakSearchFilters {
 }
 
 // Email search
-export interface EmailSearchOptions {
+export interface EmailSearchOptions extends SearchHistoryOverride {
   /** Restrict to matches where the identifier is an email (`true`), a username (`false`), or both (`null`, default). */
   is_email?: boolean | null;
   /** Free-text filter within the matched leaks. */
@@ -483,7 +493,7 @@ export interface EmailMassResponse {
 export type DomainBucket = 'employees' | 'customers' | 'third_parties';
 export type DomainBucketWithAll = DomainBucket | 'all';
 
-export interface DomainSummaryOptions {
+export interface DomainSummaryOptions extends SearchHistoryOverride {
   /** Skip the password-strength breakdown for a faster response. */
   light?: boolean;
   /** Include the `searched_by_count` field. */
@@ -491,7 +501,7 @@ export interface DomainSummaryOptions {
   refresh?: boolean;
 }
 
-export interface DomainListOptions {
+export interface DomainListOptions extends SearchHistoryOverride {
   page?: number;
   page_size?: number;
   search?: string;
@@ -499,7 +509,7 @@ export interface DomainListOptions {
   refresh?: boolean;
 }
 
-export interface DomainOccurrencesOptions {
+export interface DomainOccurrencesOptions extends SearchHistoryOverride {
   page?: number;
   page_size?: number;
   search?: string;
@@ -532,7 +542,7 @@ export interface DomainReport {
 }
 
 // Advanced
-export interface AdvancedSearchOptions {
+export interface AdvancedSearchOptions extends SearchHistoryOverride {
   page?: number;
   page_size?: number;
 }
@@ -558,7 +568,7 @@ export interface RawSearchRequest {
   [k: string]: any;
 }
 
-export interface RawSearchOptions {
+export interface RawSearchOptions extends SearchHistoryOverride {
   page?: number;
   page_size?: number;
   cursor?: string;

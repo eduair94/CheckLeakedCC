@@ -1,6 +1,6 @@
 ---
 name: checkleaked-connector
-description: Check whether an email, username, domain, phone, password or hash appears in data breaches or infostealer logs, read the public breach catalog, and run OSINT lookups (IP, domain WHOIS, Google account, dark-web posts) with the CheckLeaked.cc connector tools (checkleaked_*). Use when the user asks if an account or password was leaked, hacked or pwned, wants a breach exposure audit of themselves or of a company domain they manage, needs to triage an incident (crack a hash, look up an IP), wants details of a known breach, or wants accounts monitored for new leaks.
+description: Check whether an email, username, domain, phone, password or hash appears in data breaches or infostealer logs, read the public breach catalog, and run OSINT lookups (IP, domain WHOIS, Google account, dark-web posts) with the CheckLeaked.cc connector tools (checkleaked_*). Use when the user asks if an account or password was leaked, hacked or pwned, wants a breach exposure audit of themselves or of a company domain they manage, needs to triage an incident (crack a hash, look up an IP), wants details of a known breach, wants accounts monitored for new leaks, or asks to read or change the API search history preference.
 license: MIT
 metadata:
   author: checkleaked.cc
@@ -33,6 +33,7 @@ or the key entered when enabling the plugin (Claude Code).
 | Plaintext of a hash from an incident | `checkleaked_hash_crack` | yes |
 | IP geolocation, domain WHOIS, Google account, dark-web posts | `checkleaked_osint_lookup` (`kind` ip, whois, google, darkweb) | yes |
 | Alerts when new leaks appear | `checkleaked_monitor_get`, then `checkleaked_monitor_update` | yes |
+| API history preference | `checkleaked_search_history_manage` with action `get_settings` or `set_settings` | yes |
 | Past searches, webhook, private bots | `checkleaked_search_history_manage`, `checkleaked_webhook_manage`, `checkleaked_private_bot_manage` | yes |
 | The connected account's plan and searches left today | `checkleaked_account_get` | yes |
 
@@ -57,8 +58,21 @@ which limit it was and give its `pricing` link once. Do not retry the call.
 Record searches use the account's daily searches. Before running more than
 about five of them in one task, say how many you will run and confirm with the
 user. Confirm before any call that changes the account: `checkleaked_monitor_update`,
-`checkleaked_search_history_manage` with `action` clear, and the `set` or
+`checkleaked_search_history_manage` with action `clear` or `set_settings`, and the `set` or
 `delete` actions of the webhook and bot tools.
+
+### API search history
+
+Use `checkleaked_search_history_manage` with `{"action":"get_settings"}`
+when the user asks about the current preference. It defaults to off and is
+independent of the web and bot setting.
+
+Only write after the user explicitly chooses on or off. To enable links,
+send `{"action":"set_settings","save_history":true}`. To stop linking
+future API searches, use `false`. Check the returned `save_history` value
+before reporting success. Both choices preserve the shared result and
+existing history. A request to skip one search does not authorize changing
+the account preference.
 
 ## 3. Rules for handling results
 
