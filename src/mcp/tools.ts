@@ -73,7 +73,11 @@ export interface CreateToolsOptions {
 }
 
 function definitions(api: CheckLeakedCC, opts: CreateToolsOptions): ToolDef[] {
-  return [...siteTools(api), ...purchaseTools(api, opts), ...searchTools(api), ...stealerTools(api), ...osintTools(api), ...monitorTools(api), ...integrationTools(api), ...wormgptTools(api)];
+  const wanted = keep(opts);
+  const purchase = purchaseTools(api, opts);
+  // The three work together: without the one that opens orders, the others only lead to a tool that is not there.
+  const buying = purchase.some((d) => d.name === 'checkleaked_site_buy_plan' && wanted(d.name, d.annotations)) ? purchase : [];
+  return [...siteTools(api), ...buying, ...searchTools(api), ...stealerTools(api), ...osintTools(api), ...monitorTools(api), ...integrationTools(api), ...wormgptTools(api)];
 }
 
 function bind(d: ToolDef): CheckLeakedTool {

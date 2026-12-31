@@ -1,7 +1,7 @@
 import type { CheckLeakedCC } from '../CheckLeakedCC';
 import { CheckLeakedValidationError } from '../errors';
 import type { HttpClient } from '../http';
-import { claudeCodeMcpCommand, mcpConfig, type McpClientName, type McpConfigOptions } from './config';
+import { claudeCodeMcpCommand, KEY_PLACEHOLDER, mcpConfig, type McpClientName, type McpConfigOptions } from './config';
 import { RemoteMcpClient } from './remote';
 import { CheckLeakedMcpServer, serveStdio, type StdioOptions } from './server';
 import { createCheckLeakedTools, createLegacyTools, toAnthropicTools, toOpenAITools, type CheckLeakedTool, type CreateToolsOptions } from './tools';
@@ -58,7 +58,7 @@ export class McpResource {
   /** A transport-agnostic MCP server over this client's tools (former tool names stay callable, unlisted). */
   createServer(opts: CreateToolsOptions & { log?: (m: string) => void } = {}): CheckLeakedMcpServer {
     const tools = this.tools(opts);
-    return new CheckLeakedMcpServer({ tools, hiddenTools: createLegacyTools(this.api, tools, opts), hasApiKey: () => this.http.hasApiKey, log: opts.log });
+    return new CheckLeakedMcpServer({ tools, hiddenTools: createLegacyTools(this.api, tools, opts), hasApiKey: () => this.http.hasApiKey, usePurchasedKey: opts.usePurchasedKey, log: opts.log });
   }
 
   /** Serve MCP over stdio until stdin closes. */
@@ -68,11 +68,11 @@ export class McpResource {
 
   /** Paste-ready MCP config for a client app, using this client's key. */
   config(client: McpClientName, opts?: McpConfigOptions): Record<string, unknown> {
-    return mcpConfig(client, this.http.getApiKey() || 'YOUR_API_KEY', { url: this.http.mcpUrl, ...opts });
+    return mcpConfig(client, this.http.getApiKey() || KEY_PLACEHOLDER, { url: this.http.mcpUrl, ...opts });
   }
 
   /** `claude mcp add …` command for Claude Code. */
   claudeCodeCommand(opts?: McpConfigOptions): string {
-    return claudeCodeMcpCommand(this.http.getApiKey() || 'YOUR_API_KEY', { url: this.http.mcpUrl, ...opts });
+    return claudeCodeMcpCommand(this.http.getApiKey() || KEY_PLACEHOLDER, { url: this.http.mcpUrl, ...opts });
   }
 }

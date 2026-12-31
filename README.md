@@ -476,7 +476,7 @@ The local server lists **19 tools**, one per resource: the same 18 tools as the 
 | `checkleaked_webhook_manage`, `checkleaked_private_bot_manage` | Webhook and private Discord/Telegram bots | yes |
 | `checkleaked_wormgpt_ask` | WormGPT chat, AI investigation, quota, models | yes |
 
-**Buying from the conversation.** With no key, the assistant lists the plans, opens an order for the plan you agree to and gives you one payment link. You read the terms and pay on checkleaked.cc. The local server then uses the new key at once, without a restart. The key also goes to your email: set it as `CHECKLEAKED_API_KEY` to keep it for the next session. With a key configured, the time goes to that key's account. `--exclude checkleaked_site_buy_plan` takes the option away.
+**Buying from the conversation.** With no key, the assistant lists the plans, opens an order for the plan you agree to and gives you one payment link. You read the terms and pay on checkleaked.cc. The local server then uses the new key at once, without a restart. The key also goes to your email: set it as `CHECKLEAKED_API_KEY` to keep it for the next session. With a key configured, the time goes to that key's account. `--exclude checkleaked_site_buy_plan` takes the three tools away. Do the same (`exclude`) in an SDK app that serves other people with your key: what they buy goes to your account.
 
 The 2.x tool names (`checkleaked_leak_check`, `checkleaked_ping`, …) still work: they are not listed, and each call runs the tool that replaced it. Every tool carries MCP annotations: `readOnlyHint` marks free lookups, and `destructiveHint` marks deletes. Flags:
 

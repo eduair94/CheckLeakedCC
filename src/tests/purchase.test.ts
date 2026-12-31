@@ -84,6 +84,34 @@ test('waits for the payment, but not for an order that is over', async () => {
   expect(await run([{ status: 'closed', note: 'late' }], 5)).toMatchObject({ answer: { status: 'closed', note: 'late' }, looks: 1 });
 });
 
+test('a dead configured key: says how to go on, and buys nothing for somebody else', async () => {
+  const fetch: FetchLike = async () => new Response(JSON.stringify({ success: false, error: 'Leave it out', code: 'API_KEY' }), { status: 400 });
+  const buy = runCheckLeakedTool(createCheckLeakedTools(client(fetch, 'REVOKED')), 'checkleaked_site_buy_plan', { plan: 'plus', email: 'a@example.com' });
+  await expect(buy).rejects.toThrow(/removes it to buy a new account/);
+});
+
+test('a paid order whose key was replaced sends the user to their current key', async () => {
+  const tools = createCheckLeakedTools(client(shop([{ status: 'paid', plan: 'plus' }]).fetch), { usePurchasedKey: true });
+  const { next } = (await runCheckLeakedTool(tools, 'checkleaked_site_purchase_status', { purchase: PURCHASE })) as { next: string };
+  expect(next).toContain('https://checkleaked.cc/botLinks');
+  expect(next).not.toMatch(/email/);
+});
+
+test('the server names only the ways to a key that it has', async () => {
+  const refusal = async (opts: object) => {
+    const server = client(shop().fetch).mcp.createServer(opts);
+    const answer: any = await server.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'checkleaked_account_get' } });
+    return answer.result.content[0].text as string;
+  };
+  expect(await refusal({ usePurchasedKey: true })).toMatch(/uses the new key at once/);
+  expect(await refusal({})).not.toMatch(/at once/);
+  expect(await refusal({ exclude: ['checkleaked_site_buy_plan'] })).not.toMatch(/buy_plan/);
+  const names = (opts: object) => createCheckLeakedTools(client(shop().fetch), opts).map((t) => t.name);
+  for (const opts of [{ readOnly: true }, { exclude: ['checkleaked_site_buy_plan'] }]) {
+    expect(names(opts).filter((n) => /plans|purchase|buy/.test(n))).toEqual([]);
+  }
+});
+
 test('refuses before any call: no email to buy with, a changed purchase value', async () => {
   const s = shop();
   const tools = createCheckLeakedTools(client(s.fetch));

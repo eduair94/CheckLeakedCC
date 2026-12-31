@@ -22,6 +22,8 @@ export interface McpServerOptions {
   hiddenTools?: CheckLeakedTool[];
   /** Whether the client has an api key (keyless tools still work without one). A function when a purchase can give it one. */
   hasApiKey?: boolean | (() => boolean);
+  /** The tools take the key of a plan bought here (`CreateToolsOptions.usePurchasedKey`), so the server says so. */
+  usePurchasedKey?: boolean;
   name?: string;
   version?: string;
   /** Diagnostic sink (stderr in stdio mode). Never receives secrets. */
@@ -44,9 +46,8 @@ const INSTRUCTIONS =
   'with its mode, kind, action, source or topic argument. Searches spend plan lookups or credits: prefer checkleaked_exposure_check ' +
   'and the checkleaked_site_* tools when they answer the question. Only search people and assets you are authorized to investigate.';
 
-const GET_A_KEY =
-  'A user with an account sets CHECKLEAKED_API_KEY in the MCP server config (https://checkleaked.cc/botLinks) and restarts the server. ' +
-  'With no account, checkleaked_site_plans and checkleaked_site_buy_plan buy a plan here: the user only pays, and this server uses the new key at once.';
+const GET_A_KEY = 'A user with an account sets CHECKLEAKED_API_KEY in the MCP server config (https://checkleaked.cc/botLinks) and restarts the server.';
+const BUY_A_KEY = ' With no account, checkleaked_site_plans and checkleaked_site_buy_plan buy a plan here: the user only pays';
 
 export class CheckLeakedMcpServer {
   private readonly tools: Map<string, CheckLeakedTool>;
@@ -54,6 +55,8 @@ export class CheckLeakedMcpServer {
   private readonly name: string;
   private readonly version: string;
   private readonly hasApiKey: () => boolean;
+  /** How to get a key, with the ways this server has. */
+  private readonly getAKey: string;
   private readonly log: (message: string) => void;
 
   constructor(opts: McpServerOptions) {
@@ -64,6 +67,8 @@ export class CheckLeakedMcpServer {
     this.version = opts.version || SDK_VERSION;
     const { hasApiKey } = opts;
     this.hasApiKey = typeof hasApiKey === 'function' ? hasApiKey : () => hasApiKey !== false;
+    const buying = this.tools.has('checkleaked_site_buy_plan') ? `${BUY_A_KEY}${opts.usePurchasedKey ? ', and this server uses the new key at once' : ''}.` : '';
+    this.getAKey = GET_A_KEY + buying;
     this.log = opts.log || (() => undefined);
   }
 
@@ -111,7 +116,7 @@ export class CheckLeakedMcpServer {
           serverInfo: { name: this.name, title: 'CheckLeaked', version: this.version },
           instructions: this.hasApiKey()
             ? INSTRUCTIONS
-            : INSTRUCTIONS + ` No API key is configured: only the free tools work. ${GET_A_KEY}`,
+            : INSTRUCTIONS + ` No API key is configured: only the free tools work. ${this.getAKey}`,
         };
       case 'notifications/initialized':
       case 'notifications/cancelled':
@@ -142,7 +147,7 @@ export class CheckLeakedMcpServer {
     if (!tool) throw new RpcError(-32602, `Unknown tool: ${name}`);
     if (tool.requiresApiKey && !this.hasApiKey()) {
       return textResult(
-        `This tool needs a CheckLeaked API key. ${GET_A_KEY}`,
+        `This tool needs a CheckLeaked API key. ${this.getAKey}`,
         true,
       );
     }

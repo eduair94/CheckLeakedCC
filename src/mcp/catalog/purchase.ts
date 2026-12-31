@@ -9,6 +9,7 @@
  * the stdio MCP server goes on with the task without a restart.
  */
 import type { CheckLeakedCC } from '../../CheckLeakedCC';
+import { CheckLeakedApiError, CheckLeakedValidationError } from '../../errors';
 import { bool, input, int, mutating, oneOf, readOnly, refuse, str, type ToolDef } from './shared';
 import { mcpSiteLink } from './upsell';
 
@@ -23,6 +24,10 @@ const HANDLE_RE = /^(ag_[0-9a-f]{32})~([A-Za-z0-9_-]{43})$/;
 const PENDING = ['awaiting_payment', 'confirming'];
 
 const SET_KEY = 'set it as CHECKLEAKED_API_KEY for the next calls.';
+
+const DEAD_KEY =
+  'The configured API key does not work, so the time has no account to go to. The user puts their current key (https://checkleaked.cc/botLinks) in CHECKLEAKED_API_KEY, ' +
+  'or removes it to buy a new account, and restarts. Then call this tool again.';
 
 const KEEP_ACCESS =
   'To keep the access after this process ends, the user sets CHECKLEAKED_API_KEY in the MCP server config (or the shell) to the key from the email. ' +
@@ -79,7 +84,11 @@ export function purchaseTools(api: CheckLeakedCC, { usePurchasedKey = false, pol
       handler: async ({ plan, months = 1, email, pay_with = 'paypal' }) => {
         const apiKey = http.getApiKey();
         if (!apiKey && !email) refuse('checkleaked_site_buy_plan', '`email` is required: ask the user for theirs, the API key is sent there too');
-        const order = await data('POST', '/agent/orders', { plan, months, payWith: pay_with, client: 'checkleakedcc', ...(apiKey ? { apiKey } : { email }) });
+        const body = { plan, months, payWith: pay_with, client: 'checkleakedcc', ...(apiKey ? { apiKey } : { email }) };
+        const order = await data('POST', '/agent/orders', body).catch((err) => {
+          if (!(err instanceof CheckLeakedApiError) || err.code !== 'API_KEY' || err.status === 429) throw err;
+          throw new CheckLeakedValidationError({ message: DEAD_KEY, status: err.status, body: { error: DEAD_KEY, code: err.code }, path: err.path, method: err.method });
+        });
         return {
           purchase: `${order.orderId}~${order.token}`,
           payUrl: order.payUrl,
@@ -150,7 +159,7 @@ export function purchaseTools(api: CheckLeakedCC, { usePurchasedKey = false, pol
                 ? http.hasApiKey
                   ? 'Another key is configured and stays in use. The key of this purchase is in the email sent to the user.'
                   : `The key of this purchase is in the email sent to the user, and include_key returns it here: ${SET_KEY}`
-                : `This order gives no key any more: it is in the email sent to the user. ${KEEP_ACCESS}`,
+                : 'This order gives no key any more. The user sets their current key (https://checkleaked.cc/botLinks) as CHECKLEAKED_API_KEY.',
           ...(include_key && order.apiKey ? { apiKey: order.apiKey } : {}),
         };
       },
