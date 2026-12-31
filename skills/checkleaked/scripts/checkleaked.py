@@ -255,7 +255,8 @@ def cmd_auth(a):
 
 
 def cmd_search(a):
-    return request("GET", "/leak_check", query={"check": a.value, "type": a.type})
+    return request("GET", "/leak_check", query={"check": a.value, "type": a.type,
+                                                "page": a.page if a.page > 1 else None, "order": a.order})
 
 
 def cmd_dehashed(a):
@@ -421,6 +422,9 @@ def build_parser():
     sp = add("search", cmd_search, "LeakCheck search: leaked records for an email, username, domain, phone, hash...")
     sp.add_argument("value")
     sp.add_argument("--type", default="auto", choices=LEAKCHECK_TYPES)
+    sp.add_argument("--page", type=int, default=1, choices=range(1, 11), metavar="1-10",
+                    help="next 1,000 matches, when the answer says has_more")
+    sp.add_argument("--order", choices=["asc", "desc"], help="desc = newest data first (slower on large domains)")
     sp = add("dehashed", cmd_dehashed, "Dehashed search (paginated)")
     sp.add_argument("value")
     sp.add_argument("--type", default="email", choices=DEHASHED_TYPES)

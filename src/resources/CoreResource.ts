@@ -39,6 +39,7 @@ export class CoreResource extends BaseResource {
    * LeakCheck.io-backed breach lookup.
    * @param check the value to search (email, username, domain, phone, hash, …)
    * @param type  the search type (default `auto`)
+   * @param opts  `page` (when the answer has `has_more`), `order` by date, and the save / notify options
    */
   leakCheck(check: string, type: LeakCheckType = 'auto', opts: LeakCheckOptions = {}): Promise<SearchResult> {
     return this.http.request<SearchResult>({
@@ -49,6 +50,8 @@ export class CoreResource extends BaseResource {
         type,
         ...historyOverride(opts),
         hideEntry: opts.hideEntry,
+        page: opts.page,
+        order: opts.order,
         sendEmail: opts.sendEmail,
         sendTelegram: opts.sendTelegram,
         sendDiscord: opts.sendDiscord,

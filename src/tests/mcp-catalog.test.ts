@@ -93,6 +93,8 @@ describe('routes and arguments', () => {
     expect(Object.fromEntries(h.last().url.searchParams)).toEqual({ check: 'a@b.com', type: 'auto' });
     await h.run('checkleaked_leaks_search', { query: 'abc123', type: 'password_hash' });
     expect(h.last().url.searchParams.get('type')).toBe('phash');
+    await h.run('checkleaked_leaks_search', { query: 'example.com', type: 'domain', page: 2, order: 'desc' });
+    expect(Object.fromEntries(h.last().url.searchParams)).toEqual({ check: 'example.com', type: 'domain', page: '2', order: 'desc' });
     await h.run('checkleaked_leaks_search', { query: 'john smith', source: 'dehashed', type: 'name', page: 2 });
     expect([h.last().method, path(h.last()), h.last().body]).toEqual(['POST', '/dehashed', { entry: 'john smith', type: 'name', page: 2 }]);
     await h.run('checkleaked_leaks_search', { query: 'john', source: 'snusbase', type: 'email_prefix' });
@@ -103,7 +105,9 @@ describe('routes and arguments', () => {
     const h = harness();
     await expect(h.run('checkleaked_leaks_search', { query: 'john smith', source: 'dehashed' })).rejects.toThrow(/type is required for source=dehashed/);
     await expect(h.run('checkleaked_leaks_search', { query: 'john', source: 'snusbase', type: 'vin' })).rejects.toThrow(/not searchable in source=snusbase/);
-    await expect(h.run('checkleaked_leaks_search', { query: 'a@b.com', page: 2 })).rejects.toBeInstanceOf(CheckLeakedValidationError);
+    await expect(h.run('checkleaked_leaks_search', { query: 'a@b.com', page: 11 })).rejects.toBeInstanceOf(CheckLeakedValidationError);
+    await expect(h.run('checkleaked_leaks_search', { query: 'john', source: 'snusbase', type: 'username', page: 2 })).rejects.toThrow(/page applies to/);
+    await expect(h.run('checkleaked_leaks_search', { query: 'john', source: 'dehashed', type: 'username', order: 'desc' })).rejects.toThrow(/order applies to/);
     expect(h.calls).toHaveLength(0);
   });
 

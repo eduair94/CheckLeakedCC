@@ -90,7 +90,7 @@ const api = new CheckLeakedCC({
 | `api.auth()` | Lightweight auth check → `{ success: true }`. |
 | `api.experimental(entry, type, opts?)` | Snusbase breach search. `type`: `email`, `username`, `password`, `hash`, `name`, `lastip`, `domain`, `mass`. |
 | `api.dehashed(entry, type, opts?)` | Dehashed search. `type`: `email`, `username`, `password`, `hashed_password`, `name`, `address`, `phone`, `ip_address`, `vin`, `domain`, or `free` (raw query). |
-| `api.leakCheck(check, type?, opts?)` | LeakCheck.io lookup. `type` defaults to `auto`. |
+| `api.leakCheck(check, type?, opts?)` | LeakCheck.io lookup. `type` defaults to `auto`. Up to 1,000 matches per answer: when `has_more` is true, ask for `{ page: 2 }` (10 at most). `{ order: 'desc' }` = newest first. |
 | `api.crackHash(hash)` | Reverse a password hash → `{ hash, plain }` *(pro/plus)*. |
 | `api.ghunt(email)` | Google‑account OSINT *(pro/plus)*. |
 | `api.ip(ip?)` | IP geolocation + ASN + WHOIS (free). Omit `ip` for your own. |
@@ -101,6 +101,7 @@ const api = new CheckLeakedCC({
 await api.dehashed('acme.com', 'domain', { page: 2, wildcard: true });
 await api.experimental('john', 'username', { loadAll: true });
 await api.leakCheck('+15551234567', 'phone');
+await api.leakCheck('example.com', 'domain', { page: 2, order: 'desc' });
 await api.whois('example.com');
 ```
 
