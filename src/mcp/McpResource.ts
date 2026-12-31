@@ -58,12 +58,12 @@ export class McpResource {
   /** A transport-agnostic MCP server over this client's tools (former tool names stay callable, unlisted). */
   createServer(opts: CreateToolsOptions & { log?: (m: string) => void } = {}): CheckLeakedMcpServer {
     const tools = this.tools(opts);
-    return new CheckLeakedMcpServer({ tools, hiddenTools: createLegacyTools(this.api, tools, opts), hasApiKey: this.http.hasApiKey, log: opts.log });
+    return new CheckLeakedMcpServer({ tools, hiddenTools: createLegacyTools(this.api, tools, opts), hasApiKey: () => this.http.hasApiKey, log: opts.log });
   }
 
   /** Serve MCP over stdio until stdin closes. */
   serveStdio(opts: CreateToolsOptions & StdioOptions & { log?: (m: string) => void } = {}): Promise<void> {
-    return serveStdio(this.createServer(opts), opts);
+    return serveStdio(this.createServer({ usePurchasedKey: true, ...opts }), opts);
   }
 
   /** Paste-ready MCP config for a client app, using this client's key. */

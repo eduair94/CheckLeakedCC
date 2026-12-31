@@ -20,8 +20,8 @@ export interface McpServerOptions {
   tools: CheckLeakedTool[];
   /** Callable but not listed: the former tool names (see `createLegacyTools`). */
   hiddenTools?: CheckLeakedTool[];
-  /** Whether the client has an api key (keyless tools still work without one). */
-  hasApiKey?: boolean;
+  /** Whether the client has an api key (keyless tools still work without one). A function when a purchase can give it one. */
+  hasApiKey?: boolean | (() => boolean);
   name?: string;
   version?: string;
   /** Diagnostic sink (stderr in stdio mode). Never receives secrets. */
@@ -44,12 +44,16 @@ const INSTRUCTIONS =
   'with its mode, kind, action, source or topic argument. Searches spend plan lookups or credits: prefer checkleaked_exposure_check ' +
   'and the checkleaked_site_* tools when they answer the question. Only search people and assets you are authorized to investigate.';
 
+const GET_A_KEY =
+  'A user with an account sets CHECKLEAKED_API_KEY in the MCP server config (https://checkleaked.cc/botLinks) and restarts the server. ' +
+  'With no account, checkleaked_site_plans and checkleaked_site_buy_plan buy a plan here: the user only pays, and this server uses the new key at once.';
+
 export class CheckLeakedMcpServer {
   private readonly tools: Map<string, CheckLeakedTool>;
   private readonly listed: CheckLeakedTool[];
   private readonly name: string;
   private readonly version: string;
-  private readonly hasApiKey: boolean;
+  private readonly hasApiKey: () => boolean;
   private readonly log: (message: string) => void;
 
   constructor(opts: McpServerOptions) {
@@ -58,7 +62,8 @@ export class CheckLeakedMcpServer {
     this.tools = new Map([...(opts.hiddenTools || []), ...opts.tools].map((t) => [t.name, t]));
     this.name = opts.name || 'checkleakedcc';
     this.version = opts.version || SDK_VERSION;
-    this.hasApiKey = opts.hasApiKey !== false;
+    const { hasApiKey } = opts;
+    this.hasApiKey = typeof hasApiKey === 'function' ? hasApiKey : () => hasApiKey !== false;
     this.log = opts.log || (() => undefined);
   }
 
@@ -104,9 +109,9 @@ export class CheckLeakedMcpServer {
           protocolVersion: negotiateProtocolVersion(params.protocolVersion),
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: this.name, title: 'CheckLeaked', version: this.version },
-          instructions: this.hasApiKey
+          instructions: this.hasApiKey()
             ? INSTRUCTIONS
-            : INSTRUCTIONS + ' No API key is configured: only the free tools work. Set CHECKLEAKED_API_KEY (from https://checkleaked.cc/botLinks).',
+            : INSTRUCTIONS + ` No API key is configured: only the free tools work. ${GET_A_KEY}`,
         };
       case 'notifications/initialized':
       case 'notifications/cancelled':
@@ -135,9 +140,9 @@ export class CheckLeakedMcpServer {
     const name = params && typeof params.name === 'string' ? params.name : '';
     const tool = this.tools.get(name);
     if (!tool) throw new RpcError(-32602, `Unknown tool: ${name}`);
-    if (tool.requiresApiKey && !this.hasApiKey) {
+    if (tool.requiresApiKey && !this.hasApiKey()) {
       return textResult(
-        'This tool needs a CheckLeaked API key. Set CHECKLEAKED_API_KEY in the MCP server config (get a key at https://checkleaked.cc/botLinks), then restart the server.',
+        `This tool needs a CheckLeaked API key. ${GET_A_KEY}`,
         true,
       );
     }

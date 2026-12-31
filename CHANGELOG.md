@@ -2,6 +2,12 @@
 
 All notable changes to `checkleakedcc` are documented here. This project follows [Semantic Versioning](https://semver.org).
 
+## 3.4.0
+
+- An assistant can buy a plan for its user: `checkleaked_site_plans`, `checkleaked_site_buy_plan` and `checkleaked_site_purchase_status`, the same tools as the hosted server. The user gets one payment link and pays on checkleaked.cc.
+- The local MCP server (`npx checkleakedcc mcp`) uses the new key as soon as the order is paid. No restart is needed.
+- `CreateToolsOptions.usePurchasedKey` gives an SDK client the key of its purchase. It is off, except in the stdio server.
+
 ## 3.3.0
 
 - Read and change the account's API history preference with `api.searchHistory.getSettings()` and `setSettings({ save_history })`, the CLI or MCP. Linking is off by default.

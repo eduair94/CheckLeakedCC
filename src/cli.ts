@@ -103,7 +103,7 @@ function printError(err: unknown): void {
   }
 }
 
-const NO_KEY = `This tool needs a CheckLeaked API key. Set ${API_KEY_ENV} (get one at https://checkleaked.cc/botLinks) or pass --api-key <key>.`;
+const NO_KEY = `This tool needs a CheckLeaked API key. Set ${API_KEY_ENV} (get one at https://checkleaked.cc/botLinks) or pass --api-key <key>. No account? Run: checkleakedcc site-plans`;
 
 /** `checkleakedcc <tool> …`: flags from the tool's schema, shaped JSON out, exit 0 / 1 / 2. */
 async function runToolCommand(api: CheckLeakedCC, tool: CheckLeakedTool, argv: string[], helpAsked: boolean): Promise<number> {
