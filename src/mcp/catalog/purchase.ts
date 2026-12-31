@@ -35,10 +35,16 @@ const KEEP_ACCESS =
 
 type Json = Record<string, any>;
 
+/** The `data` of an answer. A proxy or maintenance page also answers 200, and must not read as an order. */
+function dataOf(body: { data?: Json } | undefined, call: { method: string; path: string }): Json {
+  if (body?.data && typeof body.data === 'object') return body.data;
+  throw new CheckLeakedApiError({ message: 'CheckLeaked did not answer as expected. This call charged nothing. Try again in a minute.', status: 0, body: undefined, ...call });
+}
+
 export function purchaseTools(api: CheckLeakedCC, { usePurchasedKey = false, pollMs = POLL_MS }: { usePurchasedKey?: boolean; pollMs?: number } = {}): ToolDef[] {
   const http = api.http;
   const data = async (method: 'GET' | 'POST', path: string, body?: Json): Promise<Json> =>
-    (await http.request<{ data?: Json }>({ method, path, body, auth: 'none' })).data ?? {};
+    dataOf(await http.request<{ data?: Json }>({ method, path, body, auth: 'none' }), { method, path });
 
   return [
     {

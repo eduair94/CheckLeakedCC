@@ -121,6 +121,14 @@ test('where nothing is sold, checkleaked_site_plans answers as in 2.x', async ()
   expect(s.calls.map((c) => c.path)).toEqual(['/api/plans']);
 });
 
+test('a page in place of the answer is an error, never an order', async () => {
+  const page: FetchLike = async () => new Response('<html>Back soon</html>', { status: 200, headers: { 'content-type': 'text/html' } });
+  const tools = createCheckLeakedTools(client(page));
+  await expect(runCheckLeakedTool(tools, 'checkleaked_site_plans')).rejects.toThrow(/did not answer as expected/);
+  await expect(runCheckLeakedTool(tools, 'checkleaked_site_buy_plan', { plan: 'plus', email: 'ana@example.com' })).rejects.toThrow(/did not answer as expected/);
+  await expect(runCheckLeakedTool(tools, 'checkleaked_site_purchase_status', { purchase: PURCHASE })).rejects.toThrow(/did not answer as expected/);
+});
+
 test('refuses before any call: no email to buy with, a changed purchase value', async () => {
   const s = shop();
   const tools = createCheckLeakedTools(client(s.fetch));
