@@ -335,7 +335,8 @@ describe('former tool names', () => {
     const { tools } = harness();
     const listed = new Set(tools.map((t) => t.name));
     for (const name of Object.keys(LEGACY_TOOLS)) {
-      expect(listed.has(name)).toBe(false);
+      // The one old name that a listed tool took over.
+      expect(listed.has(name)).toBe(name === 'checkleaked_site_plans');
       expect(listed.has(translateLegacyCall(name, {})!.name)).toBe(true);
     }
   });

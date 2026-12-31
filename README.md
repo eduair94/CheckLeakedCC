@@ -481,7 +481,7 @@ The local server lists **19 tools**, one per resource: the same 18 tools as the 
 The 2.x tool names (`checkleaked_leak_check`, `checkleaked_ping`, …) still work: they are not listed, and each call runs the tool that replaced it. Every tool carries MCP annotations: `readOnlyHint` marks free lookups, and `destructiveHint` marks deletes. Flags:
 
 - `--read-only` exposes only lookups that spend nothing.
-- `--include a,b` and `--exclude a,b` choose tools by name.
+- `--include a,b` and `--exclude a,b` choose tools by name. The three tools that buy a plan go together: a filter that takes one takes all three.
 
 ### Tool use from your own agent (Claude API / OpenAI)
 

@@ -75,8 +75,8 @@ export interface CreateToolsOptions {
 function definitions(api: CheckLeakedCC, opts: CreateToolsOptions): ToolDef[] {
   const wanted = keep(opts);
   const purchase = purchaseTools(api, opts);
-  // The three work together: without the one that opens orders, the others only lead to a tool that is not there.
-  const buying = purchase.some((d) => d.name === 'checkleaked_site_buy_plan' && wanted(d.name, d.annotations)) ? purchase : [];
+  // The three work together: a filter that takes one takes all, so none leads to a tool that is not there.
+  const buying = purchase.every((d) => wanted(d.name, d.annotations)) ? purchase : [];
   return [...siteTools(api), ...buying, ...searchTools(api), ...stealerTools(api), ...osintTools(api), ...monitorTools(api), ...integrationTools(api), ...wormgptTools(api)];
 }
 
@@ -125,7 +125,7 @@ export function createLegacyTools(api: CheckLeakedCC, tools: CheckLeakedTool[], 
   const aliases: CheckLeakedTool[] = [];
   for (const name of Object.keys(LEGACY_TOOLS)) {
     const target = byName.get(translateLegacyCall(name, {})!.name);
-    if (!target || excluded.has(name)) continue;
+    if (!target || excluded.has(name) || byName.has(name)) continue;
     aliases.push({
       name,
       title: target.title,

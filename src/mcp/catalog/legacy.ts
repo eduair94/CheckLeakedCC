@@ -142,6 +142,8 @@ export const LEGACY_TOOLS: Record<string, Translate> = {
   checkleaked_news_latest: to('checkleaked_site_info_get', { topic: 'briefing' }, (a) => ({ lang: a.lang })),
   checkleaked_site_briefing: to('checkleaked_site_info_get', { topic: 'briefing' }, (a) => ({ lang: a.lang })),
   checkleaked_site_faq: to('checkleaked_site_info_get', { topic: 'faq' }, (a) => ({ query: a.query })),
+  // Now the name of a listed tool: this is its answer only on a server that does not sell (`exclude`, `readOnly`).
+  checkleaked_site_plans: to('checkleaked_site_info_get', { topic: 'plans' }, () => ({})),
   checkleaked_site_changelog: to('checkleaked_site_info_get', { topic: 'changelog' }, (a) => ({ limit: cap(a.limit, 10) })),
   checkleaked_site_stats: to('checkleaked_site_info_get', { topic: 'about' }, () => ({})),
   checkleaked_site_pages: to('checkleaked_site_info_get', { topic: 'about' }, () => ({})),

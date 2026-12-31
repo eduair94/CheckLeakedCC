@@ -107,9 +107,18 @@ test('the server names only the ways to a key that it has', async () => {
   expect(await refusal({})).not.toMatch(/at once/);
   expect(await refusal({ exclude: ['checkleaked_site_buy_plan'] })).not.toMatch(/buy_plan/);
   const names = (opts: object) => createCheckLeakedTools(client(shop().fetch), opts).map((t) => t.name);
-  for (const opts of [{ readOnly: true }, { exclude: ['checkleaked_site_buy_plan'] }]) {
+  const some = { include: ['checkleaked_account_get', 'checkleaked_site_buy_plan'], usePurchasedKey: true };
+  expect(await refusal(some)).not.toMatch(/buy_plan/);
+  for (const opts of [{ readOnly: true }, { exclude: ['checkleaked_site_buy_plan'] }, some]) {
     expect(names(opts).filter((n) => /plans|purchase|buy/.test(n))).toEqual([]);
   }
+});
+
+test('where nothing is sold, checkleaked_site_plans answers as in 2.x', async () => {
+  const s = shop();
+  const server = client(s.fetch).mcp.createServer({ readOnly: true });
+  await server.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'checkleaked_site_plans', arguments: {} } });
+  expect(s.calls.map((c) => c.path)).toEqual(['/api/plans']);
 });
 
 test('refuses before any call: no email to buy with, a changed purchase value', async () => {
