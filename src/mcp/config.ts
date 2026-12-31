@@ -4,6 +4,9 @@
  */
 import { DEFAULT_MCP_URL } from '../http';
 
+/** What the examples and the keyless configs show where the key goes. It is no key. */
+export const KEY_PLACEHOLDER = 'YOUR_API_KEY';
+
 export type McpClientName = 'claude-desktop' | 'claude-code' | 'cursor' | 'vscode' | 'windsurf';
 
 export interface McpConfigOptions {

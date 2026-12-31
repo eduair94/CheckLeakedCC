@@ -17,7 +17,7 @@ import { readFileSync } from 'fs';
 import { API_KEY_ENV, CheckLeakedCC } from './CheckLeakedCC';
 import { findTool, parseMaxRows, parseToolArgs, shapeResult, toolFailure, toolHelp, toolList } from './cliTools';
 import { CheckLeakedApiError, CheckLeakedError } from './errors';
-import { claudeCodeMcpCommand, mcpConfig, type McpClientName } from './mcp/config';
+import { claudeCodeMcpCommand, KEY_PLACEHOLDER, mcpConfig, type McpClientName } from './mcp/config';
 import { createCheckLeakedTools, validateArgs, type CheckLeakedTool } from './mcp/tools';
 import { SDK_VERSION } from './version';
 
@@ -84,7 +84,8 @@ function client(flags: Record<string, string | boolean | undefined>): CheckLeake
   const env = process.env;
   const apiKey = (typeof flags['api-key'] === 'string' ? flags['api-key'] : '') || env[API_KEY_ENV] || env.CHECKLEAKED_KEY || '';
   return new CheckLeakedCC({
-    apiKey,
+    // A config pasted with the placeholder still in it has no key.
+    apiKey: apiKey.trim() === KEY_PLACEHOLDER ? '' : apiKey,
     allowMissingApiKey: true,
     baseUrl: typeof flags['base-url'] === 'string' ? flags['base-url'] : env.CHECKLEAKED_API_URL,
     siteUrl: env.CHECKLEAKED_SITE_URL,
@@ -103,7 +104,7 @@ function printError(err: unknown): void {
   }
 }
 
-const NO_KEY = `This tool needs a CheckLeaked API key. Set ${API_KEY_ENV} (get one at https://checkleaked.cc/botLinks) or pass --api-key <key>.`;
+const NO_KEY = `This tool needs a CheckLeaked API key. Set ${API_KEY_ENV} (get one at https://checkleaked.cc/botLinks) or pass --api-key <key>. No account? Run: checkleakedcc site-plans`;
 
 /** `checkleakedcc <tool> …`: flags from the tool's schema, shaped JSON out, exit 0 / 1 / 2. */
 async function runToolCommand(api: CheckLeakedCC, tool: CheckLeakedTool, argv: string[], helpAsked: boolean): Promise<number> {
@@ -219,7 +220,7 @@ async function main(argv: string[]): Promise<number> {
       const target = (rest[0] || 'claude-desktop') as McpClientName;
       const valid: McpClientName[] = ['claude-desktop', 'claude-code', 'cursor', 'vscode', 'windsurf'];
       if (!valid.includes(target)) throw new CheckLeakedError(`Unknown client "${target}". Use one of: ${valid.join(', ')}`);
-      const key = client(flags).http.getApiKey() || 'YOUR_API_KEY';
+      const key = client(flags).http.getApiKey() || KEY_PLACEHOLDER;
       const mode = flags.local ? 'local' : 'remote';
       if (target === 'claude-code') process.stdout.write(claudeCodeMcpCommand(key, { mode }) + '\n');
       else process.stdout.write(JSON.stringify(mcpConfig(target, key, { mode }), null, 2) + '\n');

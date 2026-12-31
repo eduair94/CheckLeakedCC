@@ -376,7 +376,7 @@ describe('MCP tool catalog', () => {
       expect(t.description.length).toBeGreaterThan(10);
       for (const r of t.inputSchema.required || []) expect(t.inputSchema.properties[r]).toBeDefined();
     }
-    expect(names).toHaveLength(16);
+    expect(names).toHaveLength(19);
     expect(names).toEqual(expect.arrayContaining(['checkleaked_leaks_search', 'checkleaked_stealer_search', 'checkleaked_webhook_manage', 'checkleaked_exposure_check', 'checkleaked_wormgpt_ask']));
   });
 
@@ -444,7 +444,7 @@ describe('MCP server (JSON-RPC)', () => {
 
   test('tools/list exposes annotations', async () => {
     const r: any = await server.handle({ jsonrpc: '2.0', id: 6, method: 'tools/list' });
-    expect(r.result.tools.length).toBe(16);
+    expect(r.result.tools.length).toBe(19);
     expect(r.result.tools[0].annotations).toHaveProperty('readOnlyHint');
   });
 });

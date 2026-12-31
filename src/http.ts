@@ -130,7 +130,7 @@ export class HttpClient implements IHttpClient {
   private readonly throwOnErrorBody: boolean;
   private readonly fetchImpl: FetchLike;
   private readonly dispatcher?: unknown;
-  private readonly apiKey: string;
+  private apiKey: string;
   /** Hosted MCP endpoint (used by `RemoteMcpClient`). */
   public readonly mcpUrl: string;
 
@@ -171,6 +171,11 @@ export class HttpClient implements IHttpClient {
   /** The configured api key (used by the remote MCP client's Bearer header). */
   getApiKey(): string {
     return this.apiKey;
+  }
+
+  /** Uses this api key from the next request on (a plan bought by a client that had none). */
+  setApiKey(key: string): void {
+    this.apiKey = key.trim();
   }
 
   /** Absolute base URL for one of the hosts. */

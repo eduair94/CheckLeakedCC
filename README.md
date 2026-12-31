@@ -458,12 +458,13 @@ Gemini CLI: `gemini extensions install https://github.com/eduair94/CheckLeakedCC
 
 To print a ready-made config, run `npx checkleakedcc mcp-config <claude-desktop|claude-code|cursor|vscode|windsurf> [--local]`. Without `--local`, it prints the hosted-server config.
 
-The local server lists **16 tools**, one per resource: the same 15 tools as the hosted server (same names and arguments, so a prompt works against either) plus `checkleaked_wormgpt_ask` for WormGPT chat and AI investigations. Each tool picks its operation with one argument (`source`, `mode`, `kind`, `action` or `topic`):
+The local server lists **19 tools**, one per resource: the same 18 tools as the hosted server (same names and arguments, so a prompt works against either) plus `checkleaked_wormgpt_ask` for WormGPT chat and AI investigations. Each tool picks its operation with one argument (`source`, `mode`, `kind`, `action` or `topic`):
 
 | Tool | Covers | Key |
 |---|---|---|
 | `checkleaked_site_info_get` | About and pages, plans, FAQ, daily briefing, changelog | no |
 | `checkleaked_site_breach_search`, `checkleaked_site_breach_get` | The public breach catalog | no |
+| `checkleaked_site_plans`, `checkleaked_site_buy_plan`, `checkleaked_site_purchase_status` | Buy a plan in the conversation | no |
 | `checkleaked_exposure_check` | k-anonymity yes/no for an email or password | no |
 | `checkleaked_account_get` | Plan and searches left today | yes |
 | `checkleaked_leaks_search` | Breach records: LeakCheck, Dehashed, Snusbase | yes |
@@ -475,10 +476,12 @@ The local server lists **16 tools**, one per resource: the same 15 tools as the 
 | `checkleaked_webhook_manage`, `checkleaked_private_bot_manage` | Webhook and private Discord/Telegram bots | yes |
 | `checkleaked_wormgpt_ask` | WormGPT chat, AI investigation, quota, models | yes |
 
+**Buying from the conversation.** With no key, the assistant lists the plans, opens an order for the plan you agree to and gives you one payment link. You read the terms and pay on checkleaked.cc. The local server then uses the new key at once, without a restart. The key also goes to your email: set it as `CHECKLEAKED_API_KEY` to keep it for the next session. With a key configured, the time goes to that key's account. `--exclude checkleaked_site_buy_plan` takes the three tools away. Do the same (`exclude`) in an SDK app that serves other people with your key: what they buy goes to your account.
+
 The 2.x tool names (`checkleaked_leak_check`, `checkleaked_ping`, …) still work: they are not listed, and each call runs the tool that replaced it. Every tool carries MCP annotations: `readOnlyHint` marks free lookups, and `destructiveHint` marks deletes. Flags:
 
 - `--read-only` exposes only lookups that spend nothing.
-- `--include a,b` and `--exclude a,b` choose tools by name.
+- `--include a,b` and `--exclude a,b` choose tools by name. The three tools that buy a plan go together: excluding one removes all three, and `--include` has to name all three.
 
 ### Tool use from your own agent (Claude API / OpenAI)
 
@@ -546,7 +549,7 @@ Every MCP tool is also a command, with flags built from the same schema the MCP 
 
 ```bash
 export CHECKLEAKED_API_KEY=…
-npx checkleakedcc tools                                   # short list of the 16 tools (~1 KB)
+npx checkleakedcc tools                                   # short list of the 19 tools (~1 KB)
 npx checkleakedcc leaks-search --help                     # one tool's options (~3 KB)
 npx checkleakedcc leaks-search you@example.com --type email --fields email,password,sources
 npx checkleakedcc site-breach-get LinkedIn                # free, no key
@@ -563,7 +566,7 @@ Tool commands print JSON with plaintext passwords masked (`--reveal` shows them)
 
 ### CLI or MCP?
 
-Both run the same 16 tools. Pick by where the agent runs:
+Both run the same 19 tools. Pick by where the agent runs:
 
 | | CLI (`npx checkleakedcc <tool>`) | MCP (`npx checkleakedcc mcp` or `https://mcp.checkleaked.cc/mcp`) |
 |---|---|---|

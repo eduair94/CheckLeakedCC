@@ -16,6 +16,7 @@ import { LEGACY_TOOLS, legacyOnlyTools, translateLegacyCall } from './catalog/le
 import { monitorTools } from './catalog/monitor';
 import { osintTools } from './catalog/osint';
 import { searchTools } from './catalog/search';
+import { purchaseTools } from './catalog/purchase';
 import type { ToolDef } from './catalog/shared';
 import { siteTools } from './catalog/site';
 import { stealerTools } from './catalog/stealer';
@@ -64,10 +65,19 @@ export interface CreateToolsOptions {
   exclude?: string[];
   /** Keep only read-only tools (no credits spent, no state changed). */
   readOnly?: boolean;
+  /**
+   * A plan bought with `checkleaked_site_buy_plan` by a client without a key gives
+   * that client its key. Only for a client with one user (the stdio server).
+   */
+  usePurchasedKey?: boolean;
 }
 
-function definitions(api: CheckLeakedCC): ToolDef[] {
-  return [...siteTools(api), ...searchTools(api), ...stealerTools(api), ...osintTools(api), ...monitorTools(api), ...integrationTools(api), ...wormgptTools(api)];
+function definitions(api: CheckLeakedCC, opts: CreateToolsOptions): ToolDef[] {
+  const wanted = keep(opts);
+  const purchase = purchaseTools(api, opts);
+  // The three work together: a filter that takes one takes all, so none leads to a tool that is not there.
+  const buying = purchase.every((d) => wanted(d.name, d.annotations)) ? purchase : [];
+  return [...siteTools(api), ...buying, ...searchTools(api), ...stealerTools(api), ...osintTools(api), ...monitorTools(api), ...integrationTools(api), ...wormgptTools(api)];
 }
 
 function bind(d: ToolDef): CheckLeakedTool {
@@ -89,12 +99,12 @@ function keep(opts: CreateToolsOptions) {
 }
 
 /**
- * Build the tool catalog bound to a client: the 15 tools of the hosted server
+ * Build the tool catalog bound to a client: the 18 tools of the hosted server
  * (same names and arguments) plus `checkleaked_wormgpt_ask`.
  */
 export function createCheckLeakedTools(api: CheckLeakedCC, opts: CreateToolsOptions = {}): CheckLeakedTool[] {
   const wanted = keep(opts);
-  return definitions(api)
+  return definitions(api, opts)
     .filter((d) => wanted(d.name, d.annotations))
     .map(bind);
 }
@@ -115,7 +125,7 @@ export function createLegacyTools(api: CheckLeakedCC, tools: CheckLeakedTool[], 
   const aliases: CheckLeakedTool[] = [];
   for (const name of Object.keys(LEGACY_TOOLS)) {
     const target = byName.get(translateLegacyCall(name, {})!.name);
-    if (!target || excluded.has(name)) continue;
+    if (!target || excluded.has(name) || byName.has(name)) continue;
     aliases.push({
       name,
       title: target.title,

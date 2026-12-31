@@ -50,7 +50,7 @@ Start with the free commands when they answer the question. Use paid search
 only when the user wants the actual records or a deeper audit.
 
 **Not in the table, or no Python?** If Node.js 20+ is available, the npm CLI
-runs the same 16 tools as the CheckLeaked MCP server (stealer logs and files,
+runs the same 19 tools as the CheckLeaked MCP server (stealer logs and files,
 monitors, webhooks, search history, WormGPT) with the same masking, list caps
 and exit codes. Load only what you need:
 
@@ -73,6 +73,11 @@ and set it in the environment. Never ask
 the user to paste the key into the chat if the environment can be configured
 instead, never print it, and never write it into files you create. Verify a key
 with `auth`.
+
+No account and the task needs a plan: you can open the order and the user only pays.
+`GET https://api.checkleaked.cc/api/agent` answers the plans, the prices and the steps
+(`howToBuy`); it needs no key. Propose the plan, the months and the price first, and go
+on only when the user agrees. Never ask for card, PayPal or wallet details.
 
 Each search spends one of the account's daily lookups (LeakRadar, `investigate`
 and `ghunt` have their own credits). Before running more than ~5 paid searches

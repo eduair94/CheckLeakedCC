@@ -41,11 +41,14 @@ const path = (c: Call) => c.url.pathname.replace(/^\/api/, '');
 describe('catalog shape', () => {
   const { tools } = harness();
 
-  test('the 15 hosted tools plus checkleaked_wormgpt_ask, in hosted order', () => {
+  test('the 18 hosted tools plus checkleaked_wormgpt_ask, in hosted order', () => {
     expect(tools.map((t) => t.name)).toEqual([
       'checkleaked_site_info_get',
       'checkleaked_site_breach_search',
       'checkleaked_site_breach_get',
+      'checkleaked_site_plans',
+      'checkleaked_site_buy_plan',
+      'checkleaked_site_purchase_status',
       'checkleaked_account_get',
       'checkleaked_leaks_search',
       'checkleaked_exposure_check',
@@ -67,6 +70,9 @@ describe('catalog shape', () => {
       'checkleaked_site_info_get',
       'checkleaked_site_breach_search',
       'checkleaked_site_breach_get',
+      'checkleaked_site_plans',
+      'checkleaked_site_buy_plan',
+      'checkleaked_site_purchase_status',
       'checkleaked_exposure_check',
     ]);
   });
@@ -329,7 +335,8 @@ describe('former tool names', () => {
     const { tools } = harness();
     const listed = new Set(tools.map((t) => t.name));
     for (const name of Object.keys(LEGACY_TOOLS)) {
-      expect(listed.has(name)).toBe(false);
+      // The one old name that a listed tool took over.
+      expect(listed.has(name)).toBe(name === 'checkleaked_site_plans');
       expect(listed.has(translateLegacyCall(name, {})!.name)).toBe(true);
     }
   });
@@ -373,11 +380,11 @@ describe('former tool names', () => {
     expect(readOnly.every((t) => t.annotations.readOnlyHint)).toBe(true);
   });
 
-  test('the stdio server lists 16 tools and still answers old names', async () => {
+  test('the stdio server lists 19 tools and still answers old names', async () => {
     const h = harness(() => ({ plan: 'pro' }));
     const server = h.api.mcp.createServer();
     const list: any = await server.handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
-    expect(list.result.tools).toHaveLength(16);
+    expect(list.result.tools).toHaveLength(19);
     const r: any = await server.handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'checkleaked_verify_auth', arguments: {} } });
     expect(r.result.isError).toBe(false);
     expect(JSON.parse(r.result.content[0].text)).toEqual({ plan: 'pro' });
