@@ -7,9 +7,9 @@ name: Agent Skill
 on:
   push:
     branches: [main]
-    paths: ['skills/**', 'test/history_settings.py', '.claude-plugin/**', '.github/workflows/skill.yml']
+    paths: ['skills/**', 'test/history_settings.py', 'test/search_pages.py', '.claude-plugin/**', '.github/workflows/skill.yml']
   pull_request:
-    paths: ['skills/**', 'test/history_settings.py', '.claude-plugin/**', '.github/workflows/skill.yml']
+    paths: ['skills/**', 'test/history_settings.py', 'test/search_pages.py', '.claude-plugin/**', '.github/workflows/skill.yml']
   workflow_dispatch:
 
 permissions:
@@ -53,6 +53,8 @@ jobs:
           done
       - name: Check history consent offline
         run: python -I test/history_settings.py
+      - name: Check search pages offline
+        run: python -I test/search_pages.py
       - name: Free commands against the live API
         working-directory: skills/checkleaked
         run: |

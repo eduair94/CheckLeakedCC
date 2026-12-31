@@ -127,6 +127,10 @@ export interface DehashedOptions extends SearchHistoryOverride {
 export interface LeakCheckOptions extends SearchHistoryOverride {
   /** Do not save the search to "My Searches". */
   hideEntry?: boolean;
+  /** Result page, 1 to 10. One answer holds up to 1,000 matches; each page is a search of its own. */
+  page?: number;
+  /** `desc` = newest data first, `asc` = oldest first. Slower on large domains; leave it out otherwise. */
+  order?: 'asc' | 'desc';
   sendEmail?: boolean;
   sendTelegram?: boolean;
   sendDiscord?: boolean;
@@ -164,6 +168,8 @@ export interface SearchResult {
   found?: number;
   /** Number of breaches that included a password. */
   foundWithPass?: number;
+  /** leak_check: there are more matches; ask for the next `page`. */
+  has_more?: boolean;
   results?: SearchResultLine[];
   fields?: Array<Record<string, any>>;
   /** Register-row id of the saved search (leak_check). */

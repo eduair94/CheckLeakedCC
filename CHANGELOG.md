@@ -2,6 +2,12 @@
 
 All notable changes to `checkleakedcc` are documented here. This project follows [Semantic Versioning](https://semver.org).
 
+## 3.5.0
+
+- LeakCheck searches have pages. One answer holds up to 1,000 matches. When `has_more` is true, `api.leakCheck(check, type, { page: 2 })` gets the next ones, up to page 10. Each page counts as a search of its own.
+- `order: 'desc'` puts the newest data first and `'asc'` the oldest. It is slower on large domains, so it is off unless you set it.
+- The same `page` and `order` are in `checkleaked_leaks_search` (MCP), in `npx checkleakedcc leaks-search --page 2 --order desc` and in the agent skill (`search VALUE --page 2 --order desc`).
+
 ## 3.4.0
 
 - An assistant can buy a plan for its user: `checkleaked_site_plans`, `checkleaked_site_buy_plan` and `checkleaked_site_purchase_status`, the same tools as the hosted server. The user gets one payment link and pays on checkleaked.cc.

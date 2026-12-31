@@ -26,7 +26,7 @@ server (`https://mcp.checkleaked.cc/mcp`, `Authorization: Bearer <token>`).
 | `auth` | `GET /auth` | Key check |
 | `history-settings` | `GET /search_settings` | Current account preference for API searches |
 | `history-settings --save-history true` or `false` | `POST /search_settings` | Send a JSON boolean in `save_history` only after the user explicitly chooses the new setting |
-| `search VALUE --type T` | `GET /leak_check?check=VALUE&type=T` | `found`, `foundWithPass`, `results[{line,email,password,sources,lastBreach}]` |
+| `search VALUE --type T [--page N] [--order desc]` | `GET /leak_check?check=VALUE&type=T&page=N&order=desc` | `found`, `foundWithPass`, `has_more`, `results[{line,email,password,sources,lastBreach}]`. Up to 1,000 matches per page, 10 pages; each page is a search of its own |
 | `dehashed VALUE --type T [--page N]` | `POST /dehashed` `{entry,type,page}` | `entries[{entry:{email,name,address,phone,database_name,...}}]`, paginated |
 | `experimental VALUE --type T` | `POST /experimental` `{entry,type}` | Snusbase. Rows with `hasMoreInfo:true` are truncated (`?loadAll=true` on Pro/Plus via `call`) |
 | `crack HASH` | `POST /crack_hash` `{hash}` | `{hash, plain}`; MD5, SHA1, SHA256, NTLM... |

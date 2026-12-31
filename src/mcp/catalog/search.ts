@@ -17,6 +17,9 @@ export const LEAK_TYPES: Record<LeakSource, readonly string[]> = {
   snusbase: ['email', 'username', 'name', 'password', 'password_hash', 'lastip', 'email_prefix'],
 };
 
+/** The API serves the first 10,000 matches of a LeakCheck search, 1,000 a page. */
+const LEAKCHECK_MAX_PAGE = 10;
+
 const ALL_LEAK_TYPES = [...new Set(Object.values(LEAK_TYPES).flat())];
 
 /** The tool spells one thing one way across indices; each route reads its own names. */
@@ -28,7 +31,7 @@ const API_TYPE: Record<LeakSource, Record<string, string>> = {
 
 const LEAKS_DESCRIPTION = [
   'Find the leaked records (breach-dump rows) that contain an email, username, phone, domain, name, address, IP, password or hash, in one of three breach indices chosen with `source`.',
-  'leakcheck (default, start here): LeakCheck merged with HIBP breach names; returns { found, foundWithPass, results: [{ email, username, password, name, phone, ip, address, dob, sources: [{ Name, BreachDate }] }] }. Free plan: email and username only, every other field masked; Plus adds phone and password, Pro every type, both unmasked.',
+  'leakcheck (default, start here): LeakCheck merged with HIBP breach names; returns { found, foundWithPass, has_more, results: [{ email, username, password, name, phone, ip, address, dob, sources: [{ Name, BreachDate }] }] }. One answer holds up to 1,000 matches: when has_more is true, pass `page` for the next ones, or `order=desc` for the newest first; each page is a search of its own. Free plan: email and username only, every other field masked; Plus adds phone and password, Pro every type, both unmasked.',
   "dehashed: for a person's full name, a street address, an IP, a vehicle VIN or plate, or a crypto address; returns { entries: [...], results, pages, page } (pass `page`). Live queries need Plus or Pro.",
   'snusbase: reverse pivots: every account that used a password or password hash, or last logged in from an IP (lastip); passwords and hashes masked below Plus.',
   'Each search uses one daily lookup only when something is found (see checkleaked_account_get for lookups left).',
@@ -88,13 +91,14 @@ export function searchTools(api: CheckLeakedCC): ToolDef[] {
             ALL_LEAK_TYPES,
             'What `query` is; each source accepts its own set. leakcheck: auto (default, detects email/phone/hash/username), email, username, phone, domain (every account on that email domain), origin (credentials leaked FROM that website), keyword (substring), password, email_hash (SHA-256 of an email, may be cut to 24 chars), password_hash (SHA-256). dehashed (required): email, username, phone, name, address, ip_address, vin, license_plate, cryptocurrency_address, free (raw query across all fields). snusbase (required): email, username, name, password, password_hash, lastip (last login IP), email_prefix (emails starting with `query`)',
           ),
-          page: int('Result page, 1-based; dehashed only (see `pages` in its response)', { minimum: 1 }),
+          page: int('Result page, 1-based. leakcheck: 1-10, use when the response says has_more. dehashed: see `pages` in its response. Not for snusbase', { minimum: 1 }),
+          order: oneOf(['asc', 'desc'], 'leakcheck only: desc = newest data first, asc = oldest first. Slower on large domains; leave it out otherwise'),
           save_history: historyVeto('All sources'),
         },
         ['query'],
       ),
       annotations: mutating('Search leaked records'),
-      handler: async ({ query, source = 'leakcheck', type, page, save_history }) => {
+      handler: async ({ query, source = 'leakcheck', type, page, order, save_history }) => {
         const tool = 'checkleaked_leaks_search';
         const src = source as LeakSource;
         const allowed = LEAK_TYPES[src];
@@ -102,10 +106,12 @@ export function searchTools(api: CheckLeakedCC): ToolDef[] {
         if (!picked) refuse(tool, `type is required for source=${src}: one of ${allowed.join(', ')}`);
         if (!allowed.includes(picked)) refuse(tool, `type=${picked} is not searchable in source=${src}; use one of ${allowed.join(', ')}`);
         if (src !== 'leakcheck' && (query.length < 4 || query.length > 50)) refuse(tool, `source=${src} takes a query of 4-50 characters`);
-        if (page !== undefined && src !== 'dehashed') refuse(tool, 'page applies to source=dehashed only');
+        if (page !== undefined && src === 'snusbase') refuse(tool, 'page applies to source=leakcheck and source=dehashed only');
+        if (page !== undefined && src === 'leakcheck' && page > LEAKCHECK_MAX_PAGE) refuse(tool, `source=leakcheck has pages 1 to ${LEAKCHECK_MAX_PAGE}`);
+        if (order !== undefined && src !== 'leakcheck') refuse(tool, 'order applies to source=leakcheck only');
         const apiType = API_TYPE[src][picked] ?? picked;
         const veto = save_history === false ? { save_history: false } : {};
-        if (src === 'leakcheck') return r.get('leak_check', { check: query, type: apiType, ...veto });
+        if (src === 'leakcheck') return r.get('leak_check', { check: query, type: apiType, ...(page ? { page } : {}), ...(order ? { order } : {}), ...veto });
         if (src === 'dehashed') return r.post('dehashed', { entry: query, type: apiType, ...(page ? { page } : {}), ...veto });
         return r.post('experimental', { entry: query, type: apiType, ...veto });
       },

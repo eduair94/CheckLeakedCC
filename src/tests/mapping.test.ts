@@ -41,6 +41,12 @@ describe('core resource request mapping', () => {
     expect(http.last?.method).toBe('GET');
     expect(http.last?.path).toBe('/leak_check');
     expect(http.last?.query).toMatchObject({ check: 'john@example.com', type: 'email' });
+    expect(http.last?.query).toMatchObject({ page: undefined, order: undefined });
+  });
+
+  test('leakCheck sends the page and the date order', async () => {
+    await core.leakCheck('example.com', 'domain', { page: 2, order: 'desc' });
+    expect(http.last?.query).toMatchObject({ check: 'example.com', type: 'domain', page: 2, order: 'desc' });
   });
 
   test('crackHash -> POST /crack_hash', async () => {
