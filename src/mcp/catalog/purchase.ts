@@ -86,8 +86,8 @@ export function purchaseTools(api: CheckLeakedCC, { usePurchasedKey = false, pol
         if (!apiKey && !email) refuse('checkleaked_site_buy_plan', '`email` is required: ask the user for theirs, the API key is sent there too');
         const body = { plan, months, payWith: pay_with, client: 'checkleakedcc', ...(apiKey ? { apiKey } : { email }) };
         const order = await data('POST', '/agent/orders', body).catch((err) => {
-          if (!(err instanceof CheckLeakedApiError) || err.code !== 'API_KEY' || err.status === 429) throw err;
-          throw new CheckLeakedValidationError({ message: DEAD_KEY, status: err.status, body: { error: DEAD_KEY, code: err.code }, path: err.path, method: err.method });
+          if (!(err instanceof CheckLeakedApiError) || (err.body as Json | undefined)?.code !== 'API_KEY' || err.status === 429) throw err;
+          throw new CheckLeakedValidationError({ message: DEAD_KEY, status: err.status, body: { error: DEAD_KEY }, path: err.path, method: err.method });
         });
         return {
           purchase: `${order.orderId}~${order.token}`,
